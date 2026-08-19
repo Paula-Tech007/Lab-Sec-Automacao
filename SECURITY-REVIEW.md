@@ -23,6 +23,7 @@ A revisão preservou a lógica funcional dos workflows. Não houve remoção de 
 - `.gitignore`.
 - `LICENSE`.
 - `diagrams/arquitetura.mmd`.
+- `workflows/README.md` e 14 documentos individuais em `workflows/docs/`.
 
 ## Tipos de segredo procurados
 
@@ -111,14 +112,14 @@ Essas ocorrências não incluem valores de segredo.
 
 | Item | Resultado |
 | --- | --- |
-| Arquivos analisados | 30 |
+| Arquivos analisados | 45 |
 | JSONs válidos | 17 |
 | Workflows JSON válidos | 14 |
-| URLs analisadas | 22, todas placeholders seguros ou badges públicos |
+| URLs analisadas | 27, todas placeholders seguros ou badges públicos |
 | URLs corporativas reais | 0 |
 | IPs reais | 0 |
 | E-mails corporativos | 0 |
 | Hostnames internos | 0 |
 | Arquivos sensíveis | 0 |
 | Padrões de segredo de alto risco | 0 |
-| Arquivos com termos de segurança esperados | 15, sem valores secretos |
+| Arquivos com termos de segurança esperados | 19, sem valores secretos |
