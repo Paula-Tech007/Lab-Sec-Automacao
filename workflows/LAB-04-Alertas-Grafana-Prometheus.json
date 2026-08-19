@@ -1,0 +1,112 @@
+{
+  "name": "LAB-04 — Alertas Grafana e Prometheus",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "labsec/observabilidade/alertas",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {
+          "responseCode": 202
+        }
+      },
+      "id": "f8e813f5-a190-4652-b5c6-3e9e73a61a23",
+      "name": "Receber Alerta de Observabilidade",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -720,
+        0
+      ],
+      "webhookId": "ea7e968f-c1c8-41f3-bccb-a09ba687bbcc",
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Credencial n8n - Webhook Observabilidade"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Webhook de produção para Grafana Alerting ou Prometheus Alertmanager. Use Header Auth. O n8n responde 202 imediatamente."
+    },
+    {
+      "parameters": {
+        "jsCode": "// LAB-04 — Alertas Grafana e Prometheus\n// Normaliza payloads de Grafana Alerting e Prometheus Alertmanager.\n// Não executa ação de contenção; somente recebe, normaliza e classifica.\n\nconst req = $input.first()?.json ?? {};\nconst body = req.body ?? req;\nconst headers = req.headers ?? {};\n\nif (!body || typeof body !== 'object') {\n  throw new Error('Payload inválido: corpo JSON ausente.');\n}\n\nconst alerts = Array.isArray(body.alerts) ? body.alerts : [];\n\nif (!alerts.length) {\n  throw new Error('Payload inválido: nenhum alerta encontrado em alerts[].');\n}\n\nconst source =\n  body.orgId !== undefined ||\n  body.title !== undefined ||\n  body.message !== undefined ||\n  body.state !== undefined\n    ? 'grafana'\n    : 'prometheus-alertmanager';\n\nconst groupStatus = String(body.status ?? body.state ?? 'unknown').toLowerCase();\nconst receivedAt = new Date().toISOString();\n\nfunction normSeverity(labels = {}) {\n  const raw = String(\n    labels.severity ??\n    labels.priority ??\n    labels.level ??\n    labels.criticality ??\n    'unknown'\n  ).toLowerCase();\n\n  if (['critical','critico','crítico','p1','sev1'].includes(raw)) return 'CRITICO';\n  if (['high','alto','alta','p2','sev2'].includes(raw)) return 'ALTO';\n  if (['warning','warn','medium','medio','médio','media','média','p3','sev3'].includes(raw)) return 'MEDIO';\n  if (['info','informational','low','baixo','baixa','p4','sev4'].includes(raw)) return 'BAIXO';\n  return 'INDEFINIDO';\n}\n\nreturn alerts.map((a, index) => {\n  const labels = a.labels ?? {};\n  const annotations = a.annotations ?? {};\n  const status = String(a.status ?? groupStatus ?? 'unknown').toLowerCase();\n\n  const name =\n    labels.alertname ??\n    labels.alert_name ??\n    body.title ??\n    `alerta-${index + 1}`;\n\n  return {\n    json: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-04 — Alertas Grafana e Prometheus',\n      source,\n      receiver: body.receiver ?? null,\n      group_key: body.groupKey ?? null,\n      external_url: body.externalURL ?? null,\n      status,\n      alert: {\n        name,\n        fingerprint: a.fingerprint ?? null,\n        severity: normSeverity(labels),\n        starts_at: a.startsAt ?? null,\n        ends_at: a.endsAt ?? null,\n        generator_url: a.generatorURL ?? null,\n        silence_url: a.silenceURL ?? null,\n        dashboard_url: a.dashboardURL ?? null,\n        panel_url: a.panelURL ?? null,\n        value_string: a.valueString ?? null,\n        labels,\n        annotations\n      },\n      contexto: {\n        common_labels: body.commonLabels ?? {},\n        common_annotations: body.commonAnnotations ?? {},\n        group_labels: body.groupLabels ?? {},\n        title: body.title ?? null,\n        message: body.message ?? null,\n        truncated_alerts: body.truncatedAlerts ?? 0\n      },\n      request: {\n        user_agent: headers['user-agent'] ?? headers['User-Agent'] ?? null,\n        recebido_em: receivedAt\n      }\n    }\n  };\n});"
+      },
+      "id": "a1314e06-7d0f-41b0-9076-85cd3c1494ef",
+      "name": "Normalizar Alertas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst sev = d.alert.severity;\nconst status = d.status;\n\nlet prioridade = 'BAIXA';\nlet requer_acao = false;\nlet requer_aprovacao = false;\nconst motivos = [];\n\nif (status === 'resolved') {\n  prioridade = 'BAIXA';\n  motivos.push('Alerta recebido como resolvido.');\n} else {\n  if (sev === 'CRITICO') {\n    prioridade = 'CRITICA';\n    requer_acao = true;\n    requer_aprovacao = true;\n    motivos.push('Severidade crítica: investigação imediata recomendada.');\n  } else if (sev === 'ALTO') {\n    prioridade = 'ALTA';\n    requer_acao = true;\n    requer_aprovacao = true;\n    motivos.push('Severidade alta: investigação priorizada recomendada.');\n  } else if (sev === 'MEDIO') {\n    prioridade = 'MEDIA';\n    requer_acao = true;\n    motivos.push('Severidade média: investigação automatizada permitida; ações de impacto exigem aprovação.');\n  } else {\n    motivos.push('Alerta informativo/baixo ou sem severidade reconhecida.');\n  }\n}\n\nreturn [{\n  json: {\n    ...d,\n    avaliacao: {\n      prioridade,\n      requer_acao,\n      requer_aprovacao,\n      motivos,\n      autonomia: requer_aprovacao ? 'HUMAN_IN_THE_LOOP' : 'AUTOMACAO_CONTROLADA'\n    }\n  }\n}];"
+      },
+      "id": "44f3471b-743e-4a5b-bc03-085edadd0afd",
+      "name": "Classificar Prioridade",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    '@timestamp': d.request.recebido_em,\n    event: {\n      dataset: 'labsec.observability.alert',\n      kind: 'alert',\n      category: ['availability'],\n      type: [d.status === 'resolved' ? 'end' : 'info'],\n      outcome: d.status === 'resolved' ? 'success' : 'unknown'\n    },\n    observer: {\n      product: d.source === 'grafana' ? 'Grafana' : 'Prometheus Alertmanager',\n      type: 'monitoring'\n    },\n    labsec: {\n      projeto: d.projeto,\n      workflow: d.workflow,\n      prioridade: d.avaliacao.prioridade,\n      requer_acao: d.avaliacao.requer_acao,\n      requer_aprovacao: d.avaliacao.requer_aprovacao,\n      autonomia: d.avaliacao.autonomia,\n      motivos: d.avaliacao.motivos\n    },\n    alert: {\n      name: d.alert.name,\n      status: d.status,\n      severity: d.alert.severity,\n      fingerprint: d.alert.fingerprint,\n      starts_at: d.alert.starts_at,\n      ends_at: d.alert.ends_at,\n      labels: d.alert.labels,\n      annotations: d.alert.annotations,\n      generator_url: d.alert.generator_url,\n      dashboard_url: d.alert.dashboard_url,\n      panel_url: d.alert.panel_url\n    },\n    observabilidade: {\n      source: d.source,\n      receiver: d.receiver,\n      group_key: d.group_key,\n      external_url: d.external_url,\n      common_labels: d.contexto.common_labels,\n      common_annotations: d.contexto.common_annotations\n    },\n    auditoria: {\n      operacao: 'recebimento_alerta',\n      somente_leitura: true,\n      acao_infraestrutura_executada: false,\n      segredo_exposto_no_workflow: false,\n      recebido_em: d.request.recebido_em\n    },\n    status: 'alerta_observabilidade_normalizado'\n  }\n}];"
+      },
+      "id": "5c1fca04-127c-431c-85d4-95e6a3cfa057",
+      "name": "Gerar Evento Padronizado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        120,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Alerta de Observabilidade": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Alertas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Alertas": {
+      "main": [
+        [
+          {
+            "node": "Classificar Prioridade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Prioridade": {
+      "main": [
+        [
+          {
+            "node": "Gerar Evento Padronizado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

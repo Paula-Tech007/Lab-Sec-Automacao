@@ -1,0 +1,9 @@
+{
+  "correlation_id": "LAB-EXAMPLE-002",
+  "requester": "workflow-demo",
+  "tool": "consultar_status_lab",
+  "arguments": {
+    "escopo": "lab-sec-automacao",
+    "include_components": true
+  }
+}

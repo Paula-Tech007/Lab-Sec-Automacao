@@ -1,0 +1,240 @@
+{
+  "name": "LAB-02 — Integração Elastic",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "37deded2-f43e-45fd-a004-880edabad201",
+      "name": "Receber Evento do LAB",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -980,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Workflow chamável por outros workflows do Lab. Recebe o evento normalizado do LAB-01."
+    },
+    {
+      "parameters": {
+        "jsCode": "// LAB-02 — Integração Elastic\n// Configuração central de produção.\n// NÃO coloque credenciais, API Keys ou senhas neste nó.\n\nconst input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-02 — Integração Elastic',\n      elastic_endpoint: 'PENDENTE',\n      index_name: 'labsec-n8n-observability',\n      autenticacao: 'API Key via Credential do n8n',\n      tls_obrigatorio: true,\n      timeout_ms: 15000,\n      retry_max: 3,\n      pronto_para_envio: false\n    }\n  }\n}];"
+      },
+      "id": "b608e27c-c8c1-4f72-a348-8d8902a6972d",
+      "name": "Configuração Elastic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const payload = $json.entrada;\n\nif (!payload || typeof payload !== 'object') {\n  throw new Error('Entrada inválida: nenhum objeto recebido do workflow chamador.');\n}\n\nif (!payload['@timestamp']) {\n  throw new Error('Entrada inválida: campo @timestamp ausente.');\n}\n\nif (!payload.event?.dataset) {\n  throw new Error('Entrada inválida: campo event.dataset ausente.');\n}\n\nif (!payload.labsec?.projeto) {\n  throw new Error('Entrada inválida: campo labsec.projeto ausente.');\n}\n\nreturn [{\n  json: {\n    ...$json,\n    validacao_entrada: {\n      valida: true,\n      validada_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "10992f95-dee4-4fb1-b005-576a7722549e",
+      "name": "Validar Evento de Entrada",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $json.configuracao;\nconst entrada = $json.entrada;\n\nconst endpointValido =\n  typeof cfg.elastic_endpoint === 'string' &&\n  cfg.elastic_endpoint.startsWith('https://') &&\n  cfg.elastic_endpoint !== 'PENDENTE';\n\nconst documento = {\n  ...entrada,\n  ingestao: {\n    destino: 'elasticsearch',\n    index: cfg.index_name,\n    preparado_em: new Date().toISOString(),\n    origem_workflow: cfg.workflow\n  }\n};\n\nreturn [{\n  json: {\n    ...$json,\n    configuracao: {\n      ...cfg,\n      pronto_para_envio: endpointValido\n    },\n    documento\n  }\n}];"
+      },
+      "id": "7e5728fd-6eb4-409f-a8dd-659a386860dc",
+      "name": "Preparar Documento Elastic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "21850a8c-742d-43cb-8912-41349e94b3fb",
+              "leftValue": "={{ $json.configuracao.pronto_para_envio }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b41a6aad-27bc-476e-8e71-919d6a6906b0",
+      "name": "Elastic Está Configurado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $json.configuracao;\n\nreturn [{\n  json: {\n    projeto: cfg.projeto,\n    workflow: cfg.workflow,\n    status: 'aguardando_configuracao_elastic',\n    pronto_para_producao: false,\n    pendencias: [\n      'Definir elastic_endpoint HTTPS',\n      'Criar/selecionar Credential LAB — Elastic API Key'\n    ],\n    destino_planejado: {\n      index: cfg.index_name,\n      autenticacao: cfg.autenticacao,\n      tls_obrigatorio: cfg.tls_obrigatorio\n    },\n    documento_pronto: true,\n    documento: $json.documento,\n    auditoria: {\n      alteracao_externa_realizada: false,\n      motivo: 'Endpoint Elastic ainda não configurado.',\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "ae7c5972-b359-44b1-9149-a29b3af59686",
+      "name": "Registrar Aguardando Elastic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        140,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.configuracao.elastic_endpoint.replace(/\\/$/, '') + '/' + $json.configuracao.index_name + '/_doc' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json.documento) }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "48c75ef8-b54f-4e56-a853-789ad5d5b87f",
+      "name": "Enviar ao Elasticsearch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        140,
+        -100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Credencial n8n - Elastic API Key"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Credential esperada: Header Auth com Name=Authorization e Value=ApiKey <valor_da_api_key>."
+    },
+    {
+      "parameters": {
+        "jsCode": "const resposta = $json;\nconst origem = $('Preparar Documento Elastic').first().json;\n\nconst criado =\n  resposta?.result === 'created' ||\n  resposta?.result === 'updated' ||\n  Boolean(resposta?._id);\n\nif (!criado) {\n  throw new Error(`Elasticsearch não confirmou indexação. Resposta: ${JSON.stringify(resposta)}`);\n}\n\nreturn [{\n  json: {\n    projeto: origem.configuracao.projeto,\n    workflow: origem.configuracao.workflow,\n    status: 'indexado_com_sucesso',\n    elastic: {\n      index: resposta?._index ?? origem.configuracao.index_name,\n      id: resposta?._id ?? null,\n      result: resposta?.result ?? null,\n      version: resposta?._version ?? null\n    },\n    auditoria: {\n      alteracao_externa_realizada: true,\n      tipo: 'indexacao_documento',\n      autenticacao: 'API Key via Credential do n8n',\n      segredo_exposto_no_workflow: false,\n      concluido_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "a3804a43-3f5d-4429-beb4-ed848a249986",
+      "name": "Validar Indexação Elastic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        380,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Evento do LAB": {
+      "main": [
+        [
+          {
+            "node": "Configuração Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração Elastic": {
+      "main": [
+        [
+          {
+            "node": "Validar Evento de Entrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Evento de Entrada": {
+      "main": [
+        [
+          {
+            "node": "Preparar Documento Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Documento Elastic": {
+      "main": [
+        [
+          {
+            "node": "Elastic Está Configurado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elastic Está Configurado?": {
+      "main": [
+        [
+          {
+            "node": "Enviar ao Elasticsearch",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Aguardando Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar ao Elasticsearch": {
+      "main": [
+        [
+          {
+            "node": "Validar Indexação Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

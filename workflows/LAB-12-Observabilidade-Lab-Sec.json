@@ -1,0 +1,191 @@
+{
+  "name": "LAB-12 — Observabilidade do Lab Sec",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "3d59fc28-ebeb-4d9f-b844-58ea3face741",
+      "name": "Receber Estado do Lab",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -920,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Recebe estados e eventos operacionais dos workflows do Lab Sec Automação."
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-12 — Observabilidade do Lab Sec',\n      janela_minutos: 15,\n      thresholds: {\n        error_rate_warning_pct: 10,\n        error_rate_critical_pct: 25,\n        slow_execution_ms: 30000,\n        approval_pending_warning: 5,\n        mcp_failures_warning: 3\n      },\n      observabilidade: {\n        prometheus_planejado: true,\n        grafana_planejado: true,\n        elastic_planejado: true,\n        monitorar_n8n: true,\n        monitorar_mcp: true,\n        monitorar_agentes: true,\n        monitorar_aprovacoes: true,\n        monitorar_workflows: true,\n        coletar_segredos: false\n      }\n    }\n  }\n}];"
+      },
+      "id": "c492d92a-95a7-4af2-966f-4aca75ec67cc",
+      "name": "Configuração de Observabilidade",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -700,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst e = d.entrada ?? {};\n\nconst metrics = {\n  workflows_total: Number(e.workflows_total ?? e.metrics?.workflows_total ?? 0),\n  executions_total: Number(e.executions_total ?? e.metrics?.executions_total ?? 0),\n  executions_success: Number(e.executions_success ?? e.metrics?.executions_success ?? 0),\n  executions_error: Number(e.executions_error ?? e.metrics?.executions_error ?? 0),\n  executions_running: Number(e.executions_running ?? e.metrics?.executions_running ?? 0),\n  avg_duration_ms: Number(e.avg_duration_ms ?? e.metrics?.avg_duration_ms ?? 0),\n  max_duration_ms: Number(e.max_duration_ms ?? e.metrics?.max_duration_ms ?? 0),\n  mcp_calls_total: Number(e.mcp_calls_total ?? e.metrics?.mcp_calls_total ?? 0),\n  mcp_failures: Number(e.mcp_failures ?? e.metrics?.mcp_failures ?? 0),\n  ai_calls_total: Number(e.ai_calls_total ?? e.metrics?.ai_calls_total ?? 0),\n  ai_failures: Number(e.ai_failures ?? e.metrics?.ai_failures ?? 0),\n  approvals_pending: Number(e.approvals_pending ?? e.metrics?.approvals_pending ?? 0),\n  approvals_approved: Number(e.approvals_approved ?? e.metrics?.approvals_approved ?? 0),\n  approvals_rejected: Number(e.approvals_rejected ?? e.metrics?.approvals_rejected ?? 0)\n};\n\nmetrics.error_rate_pct = metrics.executions_total > 0\n  ? Number(((metrics.executions_error / metrics.executions_total) * 100).toFixed(2))\n  : 0;\n\nreturn [{\n  json: {\n    ...d,\n    metricas: metrics,\n    origem: {\n      workflow: e.workflow ?? e.origem ?? 'desconhecido',\n      componente: e.componente ?? e.labsec?.componente ?? null,\n      correlation_id: e.correlation_id ?? e.solicitacao?.correlation_id ?? null,\n      coletado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "db1d71ca-0dda-4471-9a1b-233fac4eb17d",
+      "name": "Coletar Métricas do Lab",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst m = d.metricas;\n\nreturn [{\n  json: {\n    ...d,\n    normalizado: {\n      executions: {\n        total: m.executions_total,\n        success: m.executions_success,\n        error: m.executions_error,\n        running: m.executions_running,\n        error_rate_pct: m.error_rate_pct,\n        avg_duration_ms: m.avg_duration_ms,\n        max_duration_ms: m.max_duration_ms\n      },\n      mcp: {\n        calls_total: m.mcp_calls_total,\n        failures: m.mcp_failures\n      },\n      ai: {\n        calls_total: m.ai_calls_total,\n        failures: m.ai_failures\n      },\n      approvals: {\n        pending: m.approvals_pending,\n        approved: m.approvals_approved,\n        rejected: m.approvals_rejected\n      },\n      workflows_total: m.workflows_total\n    }\n  }\n}];"
+      },
+      "id": "7f536554-603d-4742-844d-b5bfc882c26d",
+      "name": "Normalizar Métricas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst t = d.configuracao.thresholds;\nconst n = d.normalizado;\n\nlet nivel = 'OK';\nconst motivos = [];\n\nif (n.executions.error_rate_pct >= t.error_rate_critical_pct) {\n  nivel = 'CRITICO';\n  motivos.push(`Taxa de erro em ${n.executions.error_rate_pct}% (limite crítico ${t.error_rate_critical_pct}%).`);\n} else if (n.executions.error_rate_pct >= t.error_rate_warning_pct) {\n  nivel = 'ATENCAO';\n  motivos.push(`Taxa de erro em ${n.executions.error_rate_pct}% (limite de atenção ${t.error_rate_warning_pct}%).`);\n}\n\nif (n.executions.max_duration_ms >= t.slow_execution_ms) {\n  if (nivel === 'OK') nivel = 'ATENCAO';\n  motivos.push(`Execução lenta detectada: ${n.executions.max_duration_ms} ms.`);\n}\n\nif (n.approvals.pending >= t.approval_pending_warning) {\n  if (nivel === 'OK') nivel = 'ATENCAO';\n  motivos.push(`${n.approvals.pending} aprovação(ões) pendente(s).`);\n}\n\nif (n.mcp.failures >= t.mcp_failures_warning) {\n  if (nivel !== 'CRITICO') nivel = 'ATENCAO';\n  motivos.push(`${n.mcp.failures} falha(s) MCP detectada(s).`);\n}\n\nif (n.ai.failures > 0) {\n  if (nivel === 'OK') nivel = 'ATENCAO';\n  motivos.push(`${n.ai.failures} falha(s) de IA detectada(s).`);\n}\n\nif (!motivos.length) motivos.push('Sem anomalias operacionais relevantes.');\n\nreturn [{\n  json: {\n    ...d,\n    saude: {\n      nivel,\n      precisa_atencao: nivel !== 'OK',\n      motivos,\n      classificado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "140469df-6aa5-409d-9c79-ca9f84e86c2b",
+      "name": "Classificar Saúde do Lab",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    '@timestamp': new Date().toISOString(),\n    event: {\n      dataset: 'labsec.observability',\n      kind: 'metric',\n      category: ['process'],\n      type: ['info'],\n      outcome: d.saude.nivel === 'OK' ? 'success' : 'failure'\n    },\n    labsec: {\n      projeto: d.configuracao.projeto,\n      workflow: d.configuracao.workflow,\n      nivel: d.saude.nivel,\n      precisa_atencao: d.saude.precisa_atencao,\n      motivos: d.saude.motivos\n    },\n    observabilidade: {\n      janela_minutos: d.configuracao.janela_minutos,\n      origem: d.origem,\n      metricas: d.normalizado\n    },\n    destinos_planejados: {\n      prometheus: true,\n      grafana: true,\n      elastic: true\n    },\n    auditoria: {\n      somente_metricas_operacionais: true,\n      segredos_coletados: false,\n      registrado_em: new Date().toISOString()\n    },\n    status: 'evento_observabilidade_normalizado'\n  }\n}];"
+      },
+      "id": "f51f9335-46a8-47d7-83ca-2f78c4837713",
+      "name": "Gerar Evento de Observabilidade",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d8ec8e0a-b2ab-49ef-80d3-403492f18f2c",
+              "leftValue": "={{ $json.labsec.precisa_atencao }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a20759a5-6932-4cae-8a96-4cb4d33d9b63",
+      "name": "Precisa de Atenção?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        400,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Estado do Lab": {
+      "main": [
+        [
+          {
+            "node": "Configuração de Observabilidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração de Observabilidade": {
+      "main": [
+        [
+          {
+            "node": "Coletar Métricas do Lab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Coletar Métricas do Lab": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Métricas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Métricas": {
+      "main": [
+        [
+          {
+            "node": "Classificar Saúde do Lab",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Saúde do Lab": {
+      "main": [
+        [
+          {
+            "node": "Gerar Evento de Observabilidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Evento de Observabilidade": {
+      "main": [
+        [
+          {
+            "node": "Precisa de Atenção?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

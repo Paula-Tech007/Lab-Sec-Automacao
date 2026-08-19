@@ -1,0 +1,589 @@
+{
+  "name": "LAB-10 — SOAR Laboratorial",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "96471881-2715-48ea-8798-d1e2313b173a",
+      "name": "Receber Evento SOAR",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1260,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Entrada principal do SOAR laboratorial. Recebe alerta/incidente já autorizado a entrar no pipeline."
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-10 — SOAR Laboratorial',\n      politica: {\n        deny_by_default: true,\n        menor_privilegio: true,\n        enriquecer_ioc_quando_presente: true,\n        usar_agente_controlado: true,\n        human_in_the_loop_nivel_2: true,\n        bloquear_nivel_3: true,\n        auditar_todos_os_desfechos: true\n      },\n      integracoes: {\n        lab03_misp: 'selecionar_no_node',\n        lab07_agente: 'selecionar_no_node',\n        lab08_hitl: 'selecionar_no_node',\n        lab09_auditoria: 'selecionar_no_node'\n      }\n    }\n  }\n}];"
+      },
+      "id": "37960653-db6c-460f-9950-ca9b87e29c8f",
+      "name": "Configuração SOAR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1040,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $json.entrada ?? {};\n\nconst correlationId =\n  e.correlation_id ??\n  e.alert?.fingerprint ??\n  e.id ??\n  `SOAR-${Date.now()}`;\n\nconst ioc =\n  e.ioc ??\n  e.indicador?.value ??\n  e.alert?.labels?.ioc ??\n  e.alert?.annotations?.ioc ??\n  null;\n\nconst iocType =\n  e.ioc_type ??\n  e.indicador?.type ??\n  null;\n\nconst titulo =\n  e.title ??\n  e.alert?.name ??\n  e.nome ??\n  'Evento SOAR sem título';\n\nconst severidade =\n  String(\n    e.severity ??\n    e.alert?.severity ??\n    e.labsec?.prioridade ??\n    e.prioridade ??\n    'INDEFINIDA'\n  ).toUpperCase();\n\nreturn [{\n  json: {\n    ...$json,\n    caso: {\n      correlation_id: correlationId,\n      titulo,\n      severidade,\n      fonte: e.source ?? e.observabilidade?.source ?? e.origem ?? 'desconhecida',\n      ioc: ioc ? String(ioc).trim() : null,\n      ioc_type: iocType,\n      requester: e.requester ?? 'workflow',\n      recebido_em: new Date().toISOString(),\n      payload_original: e\n    }\n  }\n}];"
+      },
+      "id": "0559763d-b80e-4804-898c-46d5a5f51227",
+      "name": "Normalizar Caso SOAR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -820,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "048574de-7102-4c1b-8497-581962b281a3",
+              "leftValue": "={{ !!$json.caso.ioc }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "22b1df87-60e3-4207-8e0d-18e879376268",
+      "name": "Caso Possui IOC?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "55dc00b0-1f25-4ecc-ba43-e4d47d64673b",
+      "name": "Enriquecer IOC no LAB-03",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -360,
+        -120
+      ],
+      "notesInFlow": true,
+      "notes": "Selecionar manualmente o workflow LAB-03 — Integração MISP. Deve receber value, type, source e correlation_id."
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    ...$json,\n    enriquecimento_misp: {\n      executado: false,\n      motivo: 'Caso sem IOC para enriquecimento.'\n    }\n  }\n}];"
+      },
+      "id": "23f71ea0-322f-4841-9760-d75558e314f9",
+      "name": "Seguir sem Enriquecimento MISP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -360,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $json;\n\nconst misp =\n  item.misp ??\n  item.enriquecimento_misp ??\n  {\n    consultado: item.status === 'consulta_misp_concluida',\n    encontrado: item.misp?.encontrado ?? null\n  };\n\nconst casoOriginal = $('Normalizar Caso SOAR').first().json.caso;\nconst cfg = $('Configuração SOAR').first().json.configuracao;\n\nreturn [{\n  json: {\n    configuracao: cfg,\n    caso: casoOriginal,\n    contexto: {\n      misp\n    },\n    soar: {\n      etapa: 'contexto_consolidado',\n      correlation_id: casoOriginal.correlation_id,\n      consolidado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "fdb3bc8e-e2c3-40a9-82be-7cebb387b67b",
+      "name": "Consolidar Contexto SOAR",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst encontrado = d.contexto?.misp?.encontrado === true;\n\nlet acao = 'consultar';\nlet tool = 'consultar_status_lab';\n\nif (d.caso.severidade === 'CRITICA' || d.caso.severidade === 'CRÍTICA') {\n  acao = 'consultar';\n}\n\nreturn [{\n  json: {\n    objetivo: `Analisar o caso SOAR: ${d.caso.titulo}`,\n    acao,\n    recurso: 'caso_soar',\n    tool,\n    arguments: {\n      correlation_id: d.caso.correlation_id,\n      severidade: d.caso.severidade,\n      fonte: d.caso.fonte,\n      ioc: d.caso.ioc,\n      misp_encontrado: encontrado\n    },\n    requester: 'LAB-10 — SOAR Laboratorial',\n    correlation_id: d.caso.correlation_id,\n    contexto_soar: d\n  }\n}];"
+      },
+      "id": "d1fd177f-d890-4c69-9b2b-4cbe54219a88",
+      "name": "Preparar Solicitação para LAB-07",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "3bc1cb10-8a16-420f-8e2a-cd133ef73587",
+      "name": "Analisar com LAB-07",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        360,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Selecionar manualmente o workflow LAB-07 — Agente IA Controlado. Executa somente as ações permitidas pela política de autonomia."
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "784d8423-22f8-4e86-a64f-1b7c41e69164",
+                    "leftValue": "={{ Number($json.nivel_autonomia ?? $json.risco?.nivel ?? 0) }}",
+                    "rightValue": 1,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NIVEL_1"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "fce68b6a-f117-4b9f-b3b6-de4c803a98a9",
+                    "leftValue": "={{ Number($json.nivel_autonomia ?? $json.risco?.nivel ?? 0) }}",
+                    "rightValue": 2,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NIVEL_2"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "b8c9a742-52aa-4b75-9a9f-18f21ac394fc",
+                    "leftValue": "={{ Number($json.nivel_autonomia ?? $json.risco?.nivel ?? 0) }}",
+                    "rightValue": 3,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NIVEL_3"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "3a0ce5d3-a77a-4f3e-94f1-6f0f7283cd71",
+      "name": "Roteamento por Autonomia",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    ...$json,\n    soar_resultado: {\n      status: 'concluido_automaticamente',\n      nivel_autonomia: 1,\n      acao_de_impacto_executada: false,\n      finalizado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "883212ee-e106-4e54-80ea-1dac37a2c932",
+      "name": "Finalizar Nível 1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "dc8ccf63-9cda-4215-88ca-eee526571f0d",
+      "name": "Solicitar Aprovação no LAB-08",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        860,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Selecionar manualmente o workflow LAB-08 — Human-in-the-loop. O LAB-08 pausa e exige decisão humana."
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    ...$json,\n    soar_resultado: {\n      status: 'bloqueado_por_politica',\n      nivel_autonomia: 3,\n      acao_de_impacto_executada: false,\n      deny_by_default: true,\n      finalizado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "82f7c049-3c65-44be-9029-18d56ddeaf62",
+      "name": "Finalizar Nível 3 Bloqueado",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        860,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "722c150b-cc84-494f-b6e4-429c533f2ef1",
+      "name": "Auditar Nível 1 no LAB-09",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        -180
+      ],
+      "notesInFlow": true,
+      "notes": "Selecionar LAB-09 — Auditoria Central."
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "9249828e-c44d-4f0a-83b6-5e684072097d",
+      "name": "Auditar Nível 2 no LAB-09",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Selecionar LAB-09 — Auditoria Central."
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "fea9aab6-84f2-4107-8b55-6d9a3932cc30",
+      "name": "Auditar Nível 3 no LAB-09",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1120,
+        180
+      ],
+      "notesInFlow": true,
+      "notes": "Selecionar LAB-09 — Auditoria Central."
+    }
+  ],
+  "connections": {
+    "Receber Evento SOAR": {
+      "main": [
+        [
+          {
+            "node": "Configuração SOAR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração SOAR": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Caso SOAR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Caso SOAR": {
+      "main": [
+        [
+          {
+            "node": "Caso Possui IOC?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Caso Possui IOC?": {
+      "main": [
+        [
+          {
+            "node": "Enriquecer IOC no LAB-03",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Seguir sem Enriquecimento MISP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enriquecer IOC no LAB-03": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Contexto SOAR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seguir sem Enriquecimento MISP": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Contexto SOAR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar Contexto SOAR": {
+      "main": [
+        [
+          {
+            "node": "Preparar Solicitação para LAB-07",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Solicitação para LAB-07": {
+      "main": [
+        [
+          {
+            "node": "Analisar com LAB-07",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analisar com LAB-07": {
+      "main": [
+        [
+          {
+            "node": "Roteamento por Autonomia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roteamento por Autonomia": {
+      "main": [
+        [
+          {
+            "node": "Finalizar Nível 1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Solicitar Aprovação no LAB-08",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Finalizar Nível 3 Bloqueado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalizar Nível 1": {
+      "main": [
+        [
+          {
+            "node": "Auditar Nível 1 no LAB-09",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Solicitar Aprovação no LAB-08": {
+      "main": [
+        [
+          {
+            "node": "Auditar Nível 2 no LAB-09",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalizar Nível 3 Bloqueado": {
+      "main": [
+        [
+          {
+            "node": "Auditar Nível 3 no LAB-09",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

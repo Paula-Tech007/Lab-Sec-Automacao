@@ -1,0 +1,21 @@
+{
+  "correlation_id": "LAB-EXAMPLE-003",
+  "workflow": "LAB-10 - SOAR Laboratorial",
+  "status": "simulado_com_sucesso",
+  "requester": "analista.soc@example.test",
+  "nivel_autonomia": 1,
+  "auditoria": {
+    "origem": "LAB-10",
+    "decisao_governanca": "consulta_somente_leitura",
+    "aprovado": true,
+    "approver": "aprovador.lab@example.test"
+  },
+  "labsec": {
+    "componente": "soar",
+    "workflow": "LAB-10"
+  },
+  "event": {
+    "dataset": "labsec.audit.demo",
+    "outcome": "success"
+  }
+}

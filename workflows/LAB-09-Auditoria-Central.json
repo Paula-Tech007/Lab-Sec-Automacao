@@ -1,0 +1,191 @@
+{
+  "name": "LAB-09 — Auditoria Central",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "fe1bc2e0-8a7c-49d5-881d-b491ee62b4ac",
+      "name": "Receber Evento de Auditoria",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -940,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Recebe eventos de auditoria dos workflows LAB-01 a LAB-08 e futuros módulos."
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-09 — Auditoria Central',\n      politica: {\n        somente_metadados_operacionais: true,\n        coletar_segredos: false,\n        registrar_timestamp: true,\n        registrar_correlation_id: true,\n        registrar_origem: true,\n        registrar_resultado: true,\n        registrar_aprovacao_quando_houver: true,\n        registrar_tool_quando_houver: true,\n        deny_by_default_para_campos_sensiveis: true\n      },\n      destino: {\n        elastic_pronto: false,\n        elastic_index: 'labsec-audit-events',\n        persistencia_local_temporaria: true\n      }\n    }\n  }\n}];"
+      },
+      "id": "14edb6e9-6918-4e6f-ab71-e79693777bfe",
+      "name": "Configuração de Auditoria",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $json.entrada ?? {};\n\nconst correlationId =\n  e.correlation_id ??\n  e.solicitacao?.correlation_id ??\n  e.aprovacao?.correlation_id ??\n  e.labsec?.correlation_id ??\n  null;\n\nconst requester =\n  e.requester ??\n  e.solicitacao?.requester ??\n  e.aprovacao?.requester ??\n  e.usuario ??\n  null;\n\nconst sourceWorkflow =\n  e.workflow ??\n  e.auditoria?.origem ??\n  e.labsec?.workflow ??\n  e.origem ??\n  'desconhecido';\n\nconst status =\n  e.status ??\n  e.event?.outcome ??\n  e.auditoria?.status ??\n  'desconhecido';\n\nconst decision =\n  e.aprovacao?.decision ??\n  e.risco?.decisao ??\n  e.governanca?.decisao ??\n  e.auditoria?.decisao_governanca ??\n  null;\n\nconst tool =\n  e.solicitacao?.tool ??\n  e.tool ??\n  e.auditoria?.tool ??\n  null;\n\nconst approved =\n  e.aprovacao?.status === 'APROVADO' ? true :\n  e.aprovacao?.status === 'REJEITADO' ? false :\n  typeof e.auditoria?.aprovado === 'boolean' ? e.auditoria.aprovado :\n  null;\n\nconst approver =\n  e.aprovacao?.approver ??\n  e.auditoria?.approver ??\n  null;\n\nreturn [{\n  json: {\n    ...$json,\n    auditoria_normalizada: {\n      projeto: 'Lab Sec Automação',\n      correlation_id: correlationId,\n      requester,\n      source_workflow: sourceWorkflow,\n      source_status: String(status),\n      decision,\n      tool,\n      approved,\n      approver,\n      nivel_autonomia: e.nivel_autonomia ?? e.risco?.nivel ?? null,\n      componente: e.labsec?.componente ?? null,\n      evento_dataset: e.event?.dataset ?? null,\n      recebido_em: new Date().toISOString(),\n      payload_original: e\n    }\n  }\n}];"
+      },
+      "id": "643f0aee-7ca8-4b62-bec6-128ca162711f",
+      "name": "Normalizar Evento de Auditoria",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json.auditoria_normalizada;\n\nif (!d.source_workflow) {\n  throw new Error('Evento de auditoria inválido: workflow de origem ausente.');\n}\n\nconst original = d.payload_original ?? {};\nconst serialized = JSON.stringify(original).toLowerCase();\n\nconst forbiddenPatterns = [\n  'api_key',\n  'apikey',\n  'authorization',\n  'bearer ',\n  'password',\n  'senha',\n  'secret',\n  'token',\n  'private_key',\n  'client_secret'\n];\n\nconst found = forbiddenPatterns.filter(p => serialized.includes(p));\n\nreturn [{\n  json: {\n    ...$json,\n    validacao: {\n      valido: found.length === 0,\n      campos_sensiveis_detectados: found,\n      segredo_detectado: found.length > 0,\n      validado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "244aa465-2f30-439f-9809-eaaece7d86ec",
+      "name": "Validar Dados Sensíveis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -280,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json.auditoria_normalizada;\nconst v = $json.validacao;\n\nlet severidade = 'INFO';\nconst motivos = [];\n\nif (v.segredo_detectado) {\n  severidade = 'CRITICO';\n  motivos.push('Possível dado sensível/segredo detectado no payload de auditoria.');\n}\n\nconst status = String(d.source_status || '').toLowerCase();\n\nif (['failure','error','erro','failed','critico','crítico'].some(x => status.includes(x))) {\n  if (severidade !== 'CRITICO') severidade = 'ALTO';\n  motivos.push(`Status de origem indica falha: ${d.source_status}.`);\n}\n\nif (d.approved === false) {\n  if (severidade === 'INFO') severidade = 'MEDIO';\n  motivos.push('Ação rejeitada por aprovação humana.');\n}\n\nif (d.decision === 'BLOQUEADO') {\n  if (severidade === 'INFO') severidade = 'MEDIO';\n  motivos.push('Ação bloqueada por política de governança.');\n}\n\nif (!motivos.length) motivos.push('Evento de auditoria operacional.');\n\nreturn [{\n  json: {\n    ...$json,\n    classificacao: {\n      severidade,\n      motivos\n    }\n  }\n}];"
+      },
+      "id": "b80560db-eb95-4214-a535-6daaa19cb408",
+      "name": "Classificar Evento de Auditoria",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json.auditoria_normalizada;\nconst v = $json.validacao;\nconst c = $json.classificacao;\n\nconst safePayload = {\n  projeto: d.projeto,\n  correlation_id: d.correlation_id,\n  requester: d.requester,\n  source_workflow: d.source_workflow,\n  source_status: d.source_status,\n  decision: d.decision,\n  tool: d.tool,\n  approved: d.approved,\n  approver: d.approver,\n  nivel_autonomia: d.nivel_autonomia,\n  componente: d.componente,\n  evento_dataset: d.evento_dataset\n};\n\nreturn [{\n  json: {\n    '@timestamp': new Date().toISOString(),\n    event: {\n      dataset: 'labsec.audit',\n      kind: 'event',\n      category: ['configuration'],\n      type: ['info'],\n      outcome: c.severidade === 'CRITICO' || c.severidade === 'ALTO' ? 'failure' : 'success'\n    },\n    labsec: {\n      projeto: d.projeto,\n      workflow: 'LAB-09 — Auditoria Central',\n      severidade: c.severidade,\n      motivos: c.motivos\n    },\n    audit: safePayload,\n    validacao: {\n      segredo_detectado: v.segredo_detectado,\n      campos_sensiveis_detectados: v.campos_sensiveis_detectados\n    },\n    persistencia: {\n      elastic_pronto: false,\n      elastic_index_planejado: 'labsec-audit-events',\n      status: 'aguardando_elastic'\n    },\n    status: v.segredo_detectado\n      ? 'evento_auditoria_bloqueado_por_dado_sensivel'\n      : 'evento_auditoria_normalizado'\n  }\n}];"
+      },
+      "id": "777190b1-6585-4313-a977-deab7e1fe8e8",
+      "name": "Gerar Evento de Auditoria",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "4f0109b5-5ef7-4442-adb3-743eac4d0f1d",
+              "leftValue": "={{ $json.validacao.segredo_detectado }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ba4a46a5-8d50-46d6-8e94-cf35c110467b",
+      "name": "Evento Seguro para Persistência?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        380,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Evento de Auditoria": {
+      "main": [
+        [
+          {
+            "node": "Configuração de Auditoria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração de Auditoria": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Evento de Auditoria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Evento de Auditoria": {
+      "main": [
+        [
+          {
+            "node": "Validar Dados Sensíveis",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Dados Sensíveis": {
+      "main": [
+        [
+          {
+            "node": "Classificar Evento de Auditoria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Evento de Auditoria": {
+      "main": [
+        [
+          {
+            "node": "Gerar Evento de Auditoria",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Evento de Auditoria": {
+      "main": [
+        [
+          {
+            "node": "Evento Seguro para Persistência?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

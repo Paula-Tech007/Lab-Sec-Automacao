@@ -1,0 +1,62 @@
+{
+  "name": "LAB-06 — MCP Server — Tools Seguras",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "bearerAuth",
+        "path": "lab-sec-automacao"
+      },
+      "id": "5558450f-2f21-44ac-8b9f-02aa60fceac3",
+      "name": "MCP Server — Lab Sec Automação",
+      "type": "@n8n/n8n-nodes-langchain.mcpTrigger",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        0
+      ],
+      "webhookId": "d8abb4c4-02f1-4490-8f20-0fe962b50bc4",
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Credencial n8n - MCP Bearer"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Servidor MCP do Lab Sec Automação. Autenticação Bearer obrigatória. Expor somente tools explicitamente conectadas e aprovadas."
+    },
+    {
+      "parameters": {
+        "description": "Tool somente leitura. Retorna o estado conhecido dos componentes do Lab Sec Automação e suas pendências. Não executa comandos, não altera infraestrutura, não acessa credenciais e não realiza contenção.",
+        "jsCode": "// Tool MCP somente leitura.\n// Não usa shell, SSH, filesystem, credenciais ou chamadas externas.\n// Esta primeira versão fornece o estado de engenharia conhecido do Lab.\n// Quando o catálogo de estado persistente estiver disponível, esta tool será ligada a ele.\n\nconst status = {\n  projeto: 'Lab Sec Automação',\n  tool: 'consultar_status_lab',\n  modo: 'somente_leitura',\n  autonomia: 'consulta',\n  componentes: [\n    {\n      id: 'LAB-00',\n      nome: 'Inventário do Ambiente n8n',\n      status: 'baseline_validado',\n      observacao: 'Registro inicial do projeto.'\n    },\n    {\n      id: 'LAB-01',\n      nome: 'Observabilidade do n8n',\n      status: 'validado_producao',\n      observacao: 'Saúde global da instância e saúde do Lab separadas.'\n    },\n    {\n      id: 'LAB-02',\n      nome: 'Integração Elastic',\n      status: 'aguardando_configuracao',\n      pendencias: [\n        'Endpoint Elasticsearch',\n        'Credential Elastic API Key'\n      ]\n    },\n    {\n      id: 'LAB-03',\n      nome: 'Integração MISP',\n      status: 'validado',\n      observacao: 'Consulta IOC via attributes/restSearch em somente leitura.'\n    },\n    {\n      id: 'LAB-04',\n      nome: 'Alertas Grafana e Prometheus',\n      status: 'preparado',\n      pendencias: [\n        'Teste com payload real',\n        'Integração com Grafana/Prometheus',\n        'Publicação do webhook de produção'\n      ]\n    },\n    {\n      id: 'LAB-05',\n      nome: 'MCP Client — Base Segura',\n      status: 'validado',\n      observacao: 'Deny by default e allowlist funcionando; primeiro MCP Server real ainda será conectado.'\n    },\n    {\n      id: 'LAB-06',\n      nome: 'MCP Server — Tools Seguras',\n      status: 'em_implantacao',\n      observacao: 'Primeira tool somente leitura: consultar_status_lab.'\n    }\n  ],\n  seguranca: {\n    menor_privilegio: true,\n    deny_by_default: true,\n    tool_somente_leitura: true,\n    acesso_shell: false,\n    acesso_ssh: false,\n    alteracao_infraestrutura: false,\n    segredos_expostos: false,\n    human_in_the_loop_para_acoes_de_impacto: true\n  },\n  proximo_marco: 'Validar MCP Server com um MCP Client autorizado e depois substituir o estado estático por uma fonte persistente/auditável.',\n  gerado_em: new Date().toISOString()\n};\n\nreturn JSON.stringify(status);"
+      },
+      "id": "151e0a24-7c12-4528-bfee-be8d859f6fe8",
+      "name": "consultar_status_lab",
+      "type": "@n8n/n8n-nodes-langchain.toolCode",
+      "typeVersion": 1.3,
+      "position": [
+        -40,
+        180
+      ],
+      "notesInFlow": true,
+      "notes": "Primeira tool MCP do Lab. Somente leitura e sem acesso a infraestrutura."
+    }
+  ],
+  "connections": {
+    "consultar_status_lab": {
+      "ai_tool": [
+        [
+          {
+            "node": "MCP Server — Lab Sec Automação",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

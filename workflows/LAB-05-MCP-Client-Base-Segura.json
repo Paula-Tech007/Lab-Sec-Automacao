@@ -1,0 +1,230 @@
+{
+  "name": "LAB-05 — MCP Client — Base Segura",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "ccc808b1-e564-4007-94d4-ab610abdd638",
+      "name": "Receber Solicitação MCP",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -960,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Entrada de produção. Para teste controlado, o Pin Data já envia consultar_status_lab."
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-05 — MCP Client — Base Segura',\n      mcp_server_name: 'LAB-06 — MCP Server — Tools Seguras',\n      mcp_server_url: 'https://SEU-MCP.exemplo.com/mcp-test/lab-sec-automacao',\n      transport: 'httpStreamable',\n      authorization_mode: 'bearerAuth',\n      tools_permitidas: ['consultar_status_lab'],\n      tools_bloqueadas_por_padrao: [\n        'shell','exec','ssh','delete','drop','shutdown',\n        'reboot','format','disable_security','change_firewall'\n      ],\n      politicas: {\n        menor_privilegio: true,\n        allowlist_obrigatoria: true,\n        deny_by_default: true,\n        registrar_todas_as_chamadas: true,\n        coletar_segredos: false,\n        human_in_the_loop_para_escrita: true,\n        usar_ai_agent: false,\n        cliente_mcp_deterministico: true\n      }\n    }\n  }\n}];"
+      },
+      "id": "c346cc2a-6df9-4c5b-b80a-ee41cba4902b",
+      "name": "Configuração MCP Segura",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -740,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const entrada = $json.entrada ?? {};\nconst cfg = $json.configuracao;\n\nconst tool = String(entrada.tool ?? '').trim();\nconst args = entrada.arguments && typeof entrada.arguments === 'object'\n  ? entrada.arguments\n  : {};\nconst requester = entrada.requester ?? 'workflow';\nconst correlationId = entrada.correlation_id ?? null;\n\nif (!tool) {\n  throw new Error('Solicitação MCP inválida: campo tool ausente.');\n}\n\nconst normalizedTool = tool.toLowerCase();\nconst blockedPattern = cfg.tools_bloqueadas_por_padrao.some(term =>\n  normalizedTool === term ||\n  normalizedTool.startsWith(`${term}_`) ||\n  normalizedTool.includes(`_${term}_`) ||\n  normalizedTool.endsWith(`_${term}`)\n);\n\nreturn [{\n  json: {\n    ...$json,\n    solicitacao: {\n      tool,\n      arguments: args,\n      requester,\n      correlation_id: correlationId,\n      recebida_em: new Date().toISOString()\n    },\n    validacao: {\n      estrutura_valida: true,\n      corresponde_bloqueio_padrao: blockedPattern\n    }\n  }\n}];"
+      },
+      "id": "693c1b57-3e7a-4510-8578-bd96fd8138be",
+      "name": "Validar Solicitação MCP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst cfg = d.configuracao;\nconst tool = d.solicitacao.tool;\n\nconst serverConfigured = Boolean(cfg.mcp_server_url);\nconst allowlisted = cfg.tools_permitidas.includes(tool);\n\nlet decisao = 'BLOQUEADO';\nlet motivo = 'Tool não autorizada.';\n\nif (d.validacao.corresponde_bloqueio_padrao) {\n  motivo = 'Tool corresponde à lista de operações proibidas por padrão.';\n} else if (!serverConfigured) {\n  decisao = 'AGUARDANDO_CONFIGURACAO';\n  motivo = 'Servidor MCP não configurado.';\n} else if (!allowlisted) {\n  motivo = 'Tool não está na allowlist.';\n} else {\n  decisao = 'AUTORIZADO';\n  motivo = 'Tool presente na allowlist e servidor MCP configurado.';\n}\n\nreturn [{\n  json: {\n    ...d,\n    governanca: {\n      servidor_configurado: serverConfigured,\n      tool_allowlisted: allowlisted,\n      decisao,\n      motivo,\n      requer_aprovacao_humana: false,\n      avaliado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "d1e3e1ed-e25d-4de0-87a8-5de36843ddc5",
+      "name": "Aplicar Política de Allowlist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -300,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "78bdb71a-3236-41ad-a9a4-cb790d398c9c",
+              "leftValue": "={{ $json.governanca.decisao }}",
+              "rightValue": "AUTORIZADO",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c717d5a3-036d-4284-bcc3-ca1c860e745e",
+      "name": "Chamada MCP Autorizada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -80,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "serverTransport": "httpStreamable",
+        "endpointUrl": "https://SEU-MCP.exemplo.com/mcp-test/lab-sec-automacao",
+        "authentication": "bearerAuth",
+        "tool": {
+          "__rl": true,
+          "value": "consultar_status_lab",
+          "mode": "id"
+        },
+        "inputMode": "json",
+        "jsonInput": "={{ $json.solicitacao.arguments || {} }}",
+        "options": {
+          "convertToBinary": false,
+          "timeout": 30000
+        }
+      },
+      "id": "3a2336dc-c106-441e-90c8-cea9c985bd59",
+      "name": "Executar Tool no LAB-06",
+      "type": "@n8n/n8n-nodes-langchain.mcpClient",
+      "typeVersion": 1.1,
+      "position": [
+        160,
+        -100
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Credencial n8n - MCP Bearer"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "MCP Client standalone do n8n. Executa consultar_status_lab como etapa normal do workflow, sem AI Agent."
+    },
+    {
+      "parameters": {
+        "jsCode": "const origem = $('Aplicar Política de Allowlist').first().json;\n\nreturn [{\n  json: {\n    projeto: origem.configuracao.projeto,\n    workflow: origem.configuracao.workflow,\n    status: 'chamada_mcp_concluida',\n    solicitacao: origem.solicitacao,\n    governanca: origem.governanca,\n    resposta_mcp: $json,\n    auditoria: {\n      chamada_mcp_executada: true,\n      tool_allowlisted: true,\n      tool: origem.solicitacao.tool,\n      cliente_mcp_deterministico: true,\n      ai_agent_utilizado: false,\n      segredo_exposto_no_workflow: false,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "fb41f674-7837-4719-969c-97ddcab8c81a",
+      "name": "Auditar Resposta MCP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    projeto: d.configuracao.projeto,\n    workflow: d.configuracao.workflow,\n    status: d.governanca.decisao === 'AGUARDANDO_CONFIGURACAO'\n      ? 'aguardando_configuracao_mcp'\n      : 'chamada_mcp_bloqueada',\n    solicitacao: d.solicitacao,\n    governanca: d.governanca,\n    auditoria: {\n      chamada_mcp_executada: false,\n      deny_by_default: true,\n      segredo_exposto_no_workflow: false,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "9e645897-287e-4508-94c2-e73f02d71736",
+      "name": "Registrar Bloqueio MCP",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Solicitação MCP": {
+      "main": [
+        [
+          {
+            "node": "Configuração MCP Segura",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração MCP Segura": {
+      "main": [
+        [
+          {
+            "node": "Validar Solicitação MCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Solicitação MCP": {
+      "main": [
+        [
+          {
+            "node": "Aplicar Política de Allowlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aplicar Política de Allowlist": {
+      "main": [
+        [
+          {
+            "node": "Chamada MCP Autorizada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chamada MCP Autorizada?": {
+      "main": [
+        [
+          {
+            "node": "Executar Tool no LAB-06",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Bloqueio MCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar Tool no LAB-06": {
+      "main": [
+        [
+          {
+            "node": "Auditar Resposta MCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

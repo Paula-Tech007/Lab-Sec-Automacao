@@ -1,0 +1,239 @@
+{
+  "name": "LAB-08 — Human-in-the-loop",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "f60ae077-7072-42d8-bc77-a5820168422a",
+      "name": "Receber Solicitação de Aprovação",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -980,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Recebe somente solicitações classificadas como Nível 2 pelo LAB-07."
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-08 — Human-in-the-loop',\n      politica: {\n        nivel_aceito: 2,\n        aprovacao_obrigatoria: true,\n        deny_by_default: true,\n        expirar_sem_aprovacao: true,\n        executar_acao_neste_workflow: false,\n        registrar_decisao: true\n      }\n    }\n  }\n}];"
+      },
+      "id": "aecca204-db5d-44b8-83d8-d65b521c2584",
+      "name": "Configuração de Aprovação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $json.entrada ?? {};\nconst nivel = Number(e.nivel_autonomia ?? e.risco?.nivel ?? 0);\nconst solicitacao = e.solicitacao ?? {};\nconst risco = e.risco ?? {};\n\nif (nivel !== 2) {\n  throw new Error(`LAB-08 aceita somente solicitações de Nível 2. Nível recebido: ${nivel || 'ausente'}.`);\n}\n\nreturn [{\n  json: {\n    ...$json,\n    solicitacao,\n    risco,\n    validacao: {\n      nivel: 2,\n      valida: true,\n      validada_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "82653650-559b-4be7-b976-122e60982f61",
+      "name": "Validar Nível 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nconst approvalId = `LAB08-${Date.now()}-${Math.random().toString(36).slice(2,8).toUpperCase()}`;\n\nreturn [{\n  json: {\n    ...d,\n    aprovacao: {\n      id: approvalId,\n      status: 'PENDENTE',\n      requester: d.solicitacao.requester ?? 'workflow',\n      correlation_id: d.solicitacao.correlation_id ?? null,\n      objetivo: d.solicitacao.objetivo ?? null,\n      acao: d.solicitacao.acao ?? null,\n      recurso: d.solicitacao.recurso ?? null,\n      tool: d.solicitacao.tool ?? null,\n      argumentos: d.solicitacao.arguments ?? {},\n      motivo_risco: d.risco.motivo ?? null,\n      criado_em: new Date().toISOString(),\n      instrucoes: {\n        metodo: 'POST',\n        campos_esperados: {\n          decision: 'APPROVE ou REJECT',\n          approver: 'identificação do aprovador',\n          comment: 'opcional'\n        }\n      }\n    }\n  }\n}];"
+      },
+      "id": "fa797868-3faf-401b-bd39-3ff0ab9a78ad",
+      "name": "Gerar Pacote de Aprovação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "webhook",
+        "httpMethod": "POST",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "824fcf00-9259-456c-b6c3-cadd9f0e3873",
+      "name": "Aguardar Decisão Humana",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -80,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Pausa a execução até receber POST na Resume URL desta execução. A URL pode ser enviada ao canal de aprovação posteriormente."
+    },
+    {
+      "parameters": {
+        "jsCode": "const origem = $('Gerar Pacote de Aprovação').first().json;\nconst resposta = $json.body ?? $json;\n\nconst rawDecision = String(\n  resposta.decision ??\n  resposta.decisão ??\n  resposta.decisao ??\n  resposta.action ??\n  ''\n).trim().toUpperCase();\n\nconst approver = String(\n  resposta.approver ??\n  resposta.aprovador ??\n  resposta.user ??\n  ''\n).trim();\n\nconst comment = String(\n  resposta.comment ??\n  resposta.comentario ??\n  resposta.reason ??\n  ''\n).trim();\n\nlet decision = 'INVALID';\nif (['APPROVE','APPROVED','APROVAR','APROVADO'].includes(rawDecision)) decision = 'APPROVE';\nif (['REJECT','REJECTED','REJEITAR','REJEITADO','NEGAR','NEGADO'].includes(rawDecision)) decision = 'REJECT';\n\nif (decision === 'INVALID') {\n  throw new Error('Decisão humana inválida. Use APPROVE ou REJECT.');\n}\n\nif (!approver) {\n  throw new Error('Resposta de aprovação inválida: approver/aprovador é obrigatório.');\n}\n\nreturn [{\n  json: {\n    projeto: origem.configuracao.projeto,\n    workflow: origem.configuracao.workflow,\n    solicitacao: origem.solicitacao,\n    risco: origem.risco,\n    aprovacao: {\n      ...origem.aprovacao,\n      status: decision === 'APPROVE' ? 'APROVADO' : 'REJEITADO',\n      decision,\n      approver,\n      comment: comment || null,\n      decidido_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "d29a9216-c435-428b-a888-eea352b6d600",
+      "name": "Normalizar Decisão Humana",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "33d685c2-a8b7-4bb4-abba-af6a50777ef6",
+              "leftValue": "={{ $json.aprovacao.decision }}",
+              "rightValue": "APPROVE",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "251dc9c3-9ae5-4335-a005-a6d983b8ed51",
+      "name": "Aprovado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        380,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    projeto: d.projeto,\n    workflow: d.workflow,\n    status: 'aprovacao_humana_concedida',\n    nivel_autonomia: 2,\n    solicitacao: d.solicitacao,\n    risco: d.risco,\n    aprovacao: d.aprovacao,\n    encaminhamento: {\n      autorizado_a_avancar: true,\n      executar_acao_neste_workflow: false,\n      destino: 'workflow_executor_controlado_a_definir'\n    },\n    auditoria: {\n      human_in_the_loop: true,\n      aprovado: true,\n      approver: d.aprovacao.approver,\n      acao_executada: false,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "aa633ca8-de21-45ad-907f-185779ab4a32",
+      "name": "Registrar Aprovação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    projeto: d.projeto,\n    workflow: d.workflow,\n    status: 'aprovacao_humana_negada',\n    nivel_autonomia: 2,\n    solicitacao: d.solicitacao,\n    risco: d.risco,\n    aprovacao: d.aprovacao,\n    encaminhamento: {\n      autorizado_a_avancar: false,\n      executar_acao_neste_workflow: false\n    },\n    auditoria: {\n      human_in_the_loop: true,\n      aprovado: false,\n      approver: d.aprovacao.approver,\n      acao_executada: false,\n      deny_by_default: true,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "634f3dbd-502b-4d16-b631-356238b5f7f8",
+      "name": "Registrar Rejeição",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        620,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Solicitação de Aprovação": {
+      "main": [
+        [
+          {
+            "node": "Configuração de Aprovação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração de Aprovação": {
+      "main": [
+        [
+          {
+            "node": "Validar Nível 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Nível 2": {
+      "main": [
+        [
+          {
+            "node": "Gerar Pacote de Aprovação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Pacote de Aprovação": {
+      "main": [
+        [
+          {
+            "node": "Aguardar Decisão Humana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aguardar Decisão Humana": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Decisão Humana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Decisão Humana": {
+      "main": [
+        [
+          {
+            "node": "Aprovado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aprovado?": {
+      "main": [
+        [
+          {
+            "node": "Registrar Aprovação",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Rejeição",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

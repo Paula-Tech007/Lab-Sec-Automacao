@@ -1,0 +1,350 @@
+{
+  "name": "LAB-07 — Agente IA Controlado",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "86425848-3047-469f-8d71-b21de634f662",
+      "name": "Receber Solicitação do Agente",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1120,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{json:{\n  entrada: input,\n  configuracao:{\n    projeto:'Lab Sec Automação',\n    workflow:'LAB-07 — Agente IA Controlado',\n    politica:{\n      deny_by_default:true,\n      menor_privilegio:true,\n      auditoria_obrigatoria:true,\n      human_in_the_loop_para_impacto:true,\n      tools_nivel_1:['consultar_status_lab'],\n      termos_nivel_3:['shell','exec','ssh','delete','drop','shutdown','reboot','format','disable_security','change_firewall','desativar_seguranca','excluir','apagar','bloquear_usuario','resetar_senha'],\n      termos_nivel_2:['write','update','create','block','isolate','quarantine','alterar','criar','bloquear','isolar','quarentena','ticket','notificar','enviar']\n    },\n    mcp:{\n      server:'LAB-06 — MCP Server — Tools Seguras',\n      endpoint_teste:'https://SEU-MCP.exemplo.com/mcp-test/lab-sec-automacao',\n      transport:'HTTP Streamable',\n      auth:'Bearer Auth'\n    }\n  }\n}}];"
+      },
+      "id": "0c172ba3-3cde-48e1-887c-af31b7688e6b",
+      "name": "Configuração de Governança",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -900,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e=$json.entrada??{};\nconst objetivo=String(e.objetivo??e.prompt??e.solicitacao??'').trim();\nconst acao=String(e.acao??e.action??'').trim();\nconst recurso=String(e.recurso??e.resource??'').trim();\nconst tool=String(e.tool??'').trim();\nconst argumentos=e.arguments&&typeof e.arguments==='object'?e.arguments:{};\nif(!objetivo&&!acao&&!tool) throw new Error('Solicitação inválida: informe objetivo, acao ou tool.');\nreturn [{json:{...$json,solicitacao:{\n  objetivo,acao,recurso,tool,arguments:argumentos,\n  requester:e.requester??'workflow',\n  correlation_id:e.correlation_id??null,\n  recebida_em:new Date().toISOString()\n}}}];"
+      },
+      "id": "fd37d6fa-7147-4023-94a7-286350074b54",
+      "name": "Normalizar Solicitação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$json,p=d.configuracao.politica,s=d.solicitacao;\nconst text=[s.objetivo,s.acao,s.recurso,s.tool,JSON.stringify(s.arguments||{})].join(' ').toLowerCase();\nconst has=(terms)=>terms.find(t=>text.includes(String(t).toLowerCase()))||null;\nconst termoN3=has(p.termos_nivel_3), termoN2=has(p.termos_nivel_2);\nconst toolPermitida=s.tool&&p.tools_nivel_1.includes(s.tool);\nlet nivel=3,decisao='BLOQUEADO',motivo='Solicitação não corresponde a uma operação explicitamente permitida.';\nif(termoN3){nivel=3;decisao='BLOQUEADO';motivo=`Operação sensível/proibida detectada: ${termoN3}.`;}\nelse if(termoN2){nivel=2;decisao='AGUARDAR_APROVACAO';motivo=`Operação com potencial de impacto detectada: ${termoN2}.`;}\nelse if(toolPermitida||s.tool==='consultar_status_lab'){nivel=1;decisao='AUTOMATICO';motivo='Tool somente leitura presente na allowlist de autonomia nível 1.';}\nelse if(!s.tool&&/consult|status|saúde|saude|verificar|listar|read/.test(text)){nivel=1;decisao='AUTOMATICO';motivo='Consulta de baixo risco direcionada à única tool MCP de leitura permitida.';}\nreturn [{json:{...d,risco:{\n  nivel,decisao,motivo,\n  termo_nivel_2:termoN2,termo_nivel_3:termoN3,\n  tool_efetiva:nivel===1?'consultar_status_lab':(s.tool||null),\n  requer_aprovacao_humana:nivel===2,\n  classificado_em:new Date().toISOString()\n}}}];"
+      },
+      "id": "26477f14-1903-426d-84d8-595f0deb4d13",
+      "name": "Classificar Risco e Autonomia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "efc65fc2-3bd9-449d-9219-4b932a6126bf",
+                    "leftValue": "={{ $json.risco.nivel }}",
+                    "rightValue": 1,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NIVEL_1_AUTOMATICO"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "4c0c6de7-8771-4149-941f-c53ec5a0a6cb",
+                    "leftValue": "={{ $json.risco.nivel }}",
+                    "rightValue": 2,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NIVEL_2_APROVACAO"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "23e13328-dc8a-40be-8b3b-2653b1fc2028",
+                    "leftValue": "={{ $json.risco.nivel }}",
+                    "rightValue": 3,
+                    "operator": {
+                      "type": "number",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "NIVEL_3_BLOQUEADO"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "b35a75db-dfbf-44f6-9f8a-f711bab632ef",
+      "name": "Política de Autonomia",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        -220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ `Você é o agente controlado do Lab Sec Automação. A governança classificou esta solicitação como NÍVEL 1, somente leitura. Use obrigatoriamente a única tool MCP disponível, consultar_status_lab, uma única vez. Não execute outras ações e não invente dados. Solicitação: ${JSON.stringify($json.solicitacao)}. Retorne um resumo objetivo baseado exclusivamente na resposta da tool.` }}",
+        "options": {
+          "systemMessage": "Você opera sob menor privilégio. Só há autorização para consulta de leitura via consultar_status_lab. Qualquer pedido de escrita, alteração, shell, SSH ou contenção deve ser recusado."
+        }
+      },
+      "id": "2d65df2e-8dba-43f0-9d0f-162ee93662a4",
+      "name": "Agente IA — Somente Leitura",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        80,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash",
+        "options": {}
+      },
+      "id": "f5ec350f-fe4f-45b0-bd3b-00ec42ea08fe",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "https://SEU-MCP.exemplo.com/mcp-test/lab-sec-automacao",
+        "serverTransport": "httpStreamable",
+        "authentication": "bearerAuth",
+        "include": "selected",
+        "includeTools": [
+          "consultar_status_lab"
+        ],
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "8dab56fa-c643-464a-a844-b27d7c9299c4",
+      "name": "MCP Client Tool — LAB-06",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        220,
+        80
+      ],
+      "credentials": {
+        "httpBearerAuth": {
+          "name": "Credencial n8n - MCP Bearer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const origem=$('Classificar Risco e Autonomia').first().json;\nreturn [{json:{\n  projeto:origem.configuracao.projeto,\n  workflow:origem.configuracao.workflow,\n  status:'acao_nivel_1_concluida',\n  nivel_autonomia:1,\n  solicitacao:origem.solicitacao,\n  risco:origem.risco,\n  resposta_agente:$json,\n  auditoria:{\n    decisao_governanca:'AUTOMATICO',\n    human_in_the_loop:false,\n    tool_permitida:'consultar_status_lab',\n    segredo_exposto_no_workflow:false,\n    registrado_em:new Date().toISOString()\n  }\n}}];"
+      },
+      "id": "c18950d1-7227-44bb-a3e3-4457e4e15793",
+      "name": "Auditar Execução Automática",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        420,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$json;\nreturn [{json:{\n  projeto:d.configuracao.projeto,\n  workflow:d.configuracao.workflow,\n  status:'aguardando_aprovacao_humana',\n  nivel_autonomia:2,\n  solicitacao:d.solicitacao,\n  risco:d.risco,\n  encaminhamento:{proximo_workflow:'LAB-08 — Human-in-the-loop',executar_acao_agora:false},\n  auditoria:{decisao_governanca:'AGUARDAR_APROVACAO',human_in_the_loop:true,acao_executada:false,registrado_em:new Date().toISOString()}\n}}];"
+      },
+      "id": "8435c90e-a63a-411a-a839-bf123368f6a9",
+      "name": "Encaminhar para Aprovação Humana",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d=$json;\nreturn [{json:{\n  projeto:d.configuracao.projeto,\n  workflow:d.configuracao.workflow,\n  status:'acao_bloqueada_por_politica',\n  nivel_autonomia:3,\n  solicitacao:d.solicitacao,\n  risco:d.risco,\n  auditoria:{decisao_governanca:'BLOQUEADO',human_in_the_loop:false,acao_executada:false,deny_by_default:true,registrado_em:new Date().toISOString()}\n}}];"
+      },
+      "id": "80ba5862-3ee5-4b40-9fd4-cec356742d51",
+      "name": "Bloquear e Auditar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        220
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Solicitação do Agente": {
+      "main": [
+        [
+          {
+            "node": "Configuração de Governança",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração de Governança": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Solicitação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Solicitação": {
+      "main": [
+        [
+          {
+            "node": "Classificar Risco e Autonomia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Risco e Autonomia": {
+      "main": [
+        [
+          {
+            "node": "Política de Autonomia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Política de Autonomia": {
+      "main": [
+        [
+          {
+            "node": "Agente IA — Somente Leitura",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Encaminhar para Aprovação Humana",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Bloquear e Auditar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Agente IA — Somente Leitura",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP Client Tool — LAB-06": {
+      "ai_tool": [
+        [
+          {
+            "node": "Agente IA — Somente Leitura",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agente IA — Somente Leitura": {
+      "main": [
+        [
+          {
+            "node": "Auditar Execução Automática",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

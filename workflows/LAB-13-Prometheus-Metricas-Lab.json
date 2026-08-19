@@ -1,0 +1,183 @@
+{
+  "name": "LAB-13 — Prometheus — Métricas do Lab",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "6bad7747-dae8-4f16-8cca-121b94490c55",
+      "name": "Receber Snapshot do LAB-12",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -880,
+        -160
+      ],
+      "notesInFlow": true,
+      "notes": "Entrada interna. O LAB-12 envia aqui o último evento de observabilidade normalizado."
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $input.first()?.json ?? {};\n\nif (e.event?.dataset !== 'labsec.observability') {\n  throw new Error('Snapshot inválido: event.dataset deve ser labsec.observability.');\n}\n\nif (!e.observabilidade?.metricas) {\n  throw new Error('Snapshot inválido: observabilidade.metricas ausente.');\n}\n\nreturn [{\n  json: {\n    snapshot: e,\n    validacao: {\n      valido: true,\n      validado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "86f13036-87d4-4e80-be9f-15a7f21a6866",
+      "name": "Validar Snapshot de Métricas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -640,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $getWorkflowStaticData('global');\nconst snapshot = $json.snapshot;\n\ndata.labsec_metrics_snapshot = {\n  saved_at: new Date().toISOString(),\n  payload: snapshot\n};\n\nreturn [{\n  json: {\n    projeto: 'Lab Sec Automação',\n    workflow: 'LAB-13 — Prometheus — Métricas do Lab',\n    status: 'snapshot_salvo',\n    snapshot_saved_at: data.labsec_metrics_snapshot.saved_at,\n    event_dataset: snapshot.event?.dataset ?? null,\n    auditoria: {\n      somente_metricas_operacionais: true,\n      segredos_coletados: false,\n      persistencia: 'workflow_static_data'\n    }\n  }\n}];"
+      },
+      "id": "a69177d1-cbb8-4d9d-81c9-cf9dfc5759bb",
+      "name": "Salvar Último Snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        -160
+      ],
+      "notesInFlow": true,
+      "notes": "Static data persiste somente em execuções de produção/publicadas; não é confiável em teste manual."
+    },
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "labsec/metrics",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "465ddc98-892a-4521-8a80-69bdcff701a0",
+      "name": "Prometheus Scrape Endpoint",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -880,
+        160
+      ],
+      "webhookId": "4ac4a9fb-8d74-498e-8e44-b452f872a109",
+      "notesInFlow": true,
+      "notes": "Endpoint que o Prometheus poderá consultar. Publicar somente quando o acesso estiver controlado."
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $getWorkflowStaticData('global');\nconst stored = data.labsec_metrics_snapshot ?? null;\n\nreturn [{\n  json: {\n    snapshot_disponivel: Boolean(stored?.payload),\n    saved_at: stored?.saved_at ?? null,\n    payload: stored?.payload ?? null\n  }\n}];"
+      },
+      "id": "d235c0aa-4f1d-42af-afb6-14f1d1882462",
+      "name": "Carregar Último Snapshot",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -640,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $json.payload;\n\nconst line = (name, value, help, type='gauge') => {\n  const n = Number(value ?? 0);\n  return [\n    `# HELP ${name} ${help}`,\n    `# TYPE ${name} ${type}`,\n    `${name} ${Number.isFinite(n) ? n : 0}`\n  ].join('\\n');\n};\n\nif (!s) {\n  const body = [\n    '# HELP labsec_metrics_snapshot_available Indica se existe snapshot de métricas disponível',\n    '# TYPE labsec_metrics_snapshot_available gauge',\n    'labsec_metrics_snapshot_available 0',\n    ''\n  ].join('\\n');\n\n  return [{ json: { metrics_text: body, snapshot_disponivel: false } }];\n}\n\nconst m = s.observabilidade?.metricas ?? {};\nconst exec = m.executions ?? {};\nconst mcp = m.mcp ?? {};\nconst ai = m.ai ?? {};\nconst approvals = m.approvals ?? {};\n\nconst statusMap = { OK: 0, ATENCAO: 1, CRITICO: 2 };\nconst health = statusMap[String(s.labsec?.nivel ?? 'OK').toUpperCase()] ?? 0;\n\nconst parts = [\n  line('labsec_metrics_snapshot_available', 1, 'Indica se existe snapshot de métricas disponível'),\n  line('labsec_health_level', health, 'Nível de saúde do Lab: 0=OK, 1=ATENCAO, 2=CRITICO'),\n  line('labsec_workflows_total', m.workflows_total, 'Quantidade total de workflows observados'),\n  line('labsec_executions_total', exec.total, 'Total de execuções observadas', 'counter'),\n  line('labsec_executions_success_total', exec.success, 'Total de execuções com sucesso', 'counter'),\n  line('labsec_executions_error_total', exec.error, 'Total de execuções com erro', 'counter'),\n  line('labsec_executions_running', exec.running, 'Execuções atualmente em andamento'),\n  line('labsec_execution_error_rate_percent', exec.error_rate_pct, 'Taxa de erro das execuções em percentual'),\n  line('labsec_execution_duration_average_milliseconds', exec.avg_duration_ms, 'Duração média das execuções em milissegundos'),\n  line('labsec_execution_duration_max_milliseconds', exec.max_duration_ms, 'Maior duração observada em milissegundos'),\n  line('labsec_mcp_calls_total', mcp.calls_total, 'Total de chamadas MCP observadas', 'counter'),\n  line('labsec_mcp_failures_total', mcp.failures, 'Total de falhas MCP observadas', 'counter'),\n  line('labsec_ai_calls_total', ai.calls_total, 'Total de chamadas de IA observadas', 'counter'),\n  line('labsec_ai_failures_total', ai.failures, 'Total de falhas de IA observadas', 'counter'),\n  line('labsec_approvals_pending', approvals.pending, 'Quantidade de aprovações humanas pendentes'),\n  line('labsec_approvals_approved_total', approvals.approved, 'Total de aprovações concedidas', 'counter'),\n  line('labsec_approvals_rejected_total', approvals.rejected, 'Total de aprovações rejeitadas', 'counter'),\n  ''\n];\n\nreturn [{\n  json: {\n    metrics_text: parts.join('\\n'),\n    snapshot_disponivel: true,\n    snapshot_saved_at: $json.saved_at\n  }\n}];"
+      },
+      "id": "35b9874d-1864-4ce1-81e5-be8ef65864d2",
+      "name": "Gerar Formato Prometheus",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.metrics_text }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain; version=0.0.4; charset=utf-8"
+              },
+              {
+                "name": "Cache-Control",
+                "value": "no-store"
+              }
+            ]
+          }
+        }
+      },
+      "id": "8d71f20d-000e-407e-9354-dff690604b5d",
+      "name": "Responder ao Prometheus",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        -160,
+        160
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Snapshot do LAB-12": {
+      "main": [
+        [
+          {
+            "node": "Validar Snapshot de Métricas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Snapshot de Métricas": {
+      "main": [
+        [
+          {
+            "node": "Salvar Último Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prometheus Scrape Endpoint": {
+      "main": [
+        [
+          {
+            "node": "Carregar Último Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Carregar Último Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Gerar Formato Prometheus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Formato Prometheus": {
+      "main": [
+        [
+          {
+            "node": "Responder ao Prometheus",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

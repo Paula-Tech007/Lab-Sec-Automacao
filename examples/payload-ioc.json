@@ -1,0 +1,10 @@
+{
+  "correlation_id": "LAB-EXAMPLE-001",
+  "source": "lab-sec-demo",
+  "requester": "analista.soc@example.test",
+  "ioc": "203.0.113.10",
+  "ioc_type": "ip-dst",
+  "severity": "MEDIA",
+  "title": "IOC ficticio para teste de enriquecimento",
+  "observacao": "Payload seguro com IP reservado para documentacao."
+}

@@ -1,0 +1,237 @@
+{
+  "name": "LAB-11 — Persistência de Auditoria no Elastic",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e7933220-e87e-4ce4-bf12-010e12eb07f5",
+      "name": "Receber Evento Seguro do LAB-09",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -900,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Recebe somente eventos de auditoria já normalizados e aprovados pelo LAB-09."
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-11 — Persistência de Auditoria no Elastic',\n\n      // Preencher quando o endpoint real do Elasticsearch estiver liberado.\n      elastic_base_url: 'PENDENTE',\n\n      index_name: 'labsec-audit-events',\n      timeout_ms: 20000,\n\n      seguranca: {\n        exigir_https_em_producao: true,\n        coletar_segredos: false,\n        somente_eventos_validados: true,\n        api_key_via_credential_n8n: true,\n        retry_on_fail: true\n      }\n    }\n  }\n}];"
+      },
+      "id": "debf742c-a6db-4d44-a9df-f55b3da84fa9",
+      "name": "Configuração Elastic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst e = d.entrada ?? {};\n\nif (e.validacao?.segredo_detectado === true) {\n  throw new Error('Evento bloqueado: dado sensível detectado pelo LAB-09.');\n}\n\nif (!e['@timestamp']) {\n  throw new Error('Evento inválido: @timestamp ausente.');\n}\n\nif (e.event?.dataset !== 'labsec.audit') {\n  throw new Error('Evento inválido: dataset esperado labsec.audit.');\n}\n\nreturn [{\n  json: {\n    ...d,\n    validacao: {\n      evento_seguro: true,\n      dataset_ok: true,\n      timestamp_ok: true,\n      validado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "eb3dea3d-2c62-468f-b22a-5f5bc2ea0fec",
+      "name": "Validar Evento para Persistência",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -460,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst cfg = d.configuracao;\nconst event = d.entrada;\n\nconst base = String(cfg.elastic_base_url || '').trim().replace(/\\/$/, '');\nconst endpointConfigured =\n  base &&\n  base !== 'PENDENTE' &&\n  /^https:\\/\\//i.test(base);\n\nreturn [{\n  json: {\n    ...d,\n    elastic: {\n      endpoint_configurado: Boolean(endpointConfigured),\n      endpoint: endpointConfigured\n        ? `${base}/${cfg.index_name}/_doc`\n        : null,\n      index: cfg.index_name,\n      documento: event\n    }\n  }\n}];"
+      },
+      "id": "f6e8dea6-3a90-4025-b58f-a86664600143",
+      "name": "Preparar Documento Elastic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "dce10b1c-12ee-49bf-a683-198a5e46464f",
+              "leftValue": "={{ $json.elastic.endpoint_configurado }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a342a2bc-c392-4ef1-9779-3e9f7892677f",
+      "name": "Elastic Está Configurado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -20,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.elastic.endpoint }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify($json.elastic.documento) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "03f65225-00bb-41c0-a3ff-0567e583402e",
+      "name": "Persistir Evento no Elastic",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        -100
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Credencial n8n - Elastic API Key"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Selecionar a credencial LAB — Elastic API Key quando o acesso real estiver disponível."
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    projeto: d.configuracao.projeto,\n    workflow: d.configuracao.workflow,\n    status: 'aguardando_endpoint_elastic',\n    elastic: {\n      index: d.elastic.index,\n      endpoint_configurado: false\n    },\n    auditoria: {\n      evento_persistido: false,\n      motivo: 'Endpoint Elasticsearch ainda não liberado/configurado.',\n      segredo_exposto_no_workflow: false,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "3fa5aa55-8927-40eb-bb10-9e517e2c3b97",
+      "name": "Registrar Pendência Elastic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const response = $json;\nconst origem = $('Preparar Documento Elastic').first().json;\n\nreturn [{\n  json: {\n    projeto: origem.configuracao.projeto,\n    workflow: origem.configuracao.workflow,\n    status: 'evento_persistido_no_elastic',\n    elastic: {\n      index: origem.elastic.index,\n      response\n    },\n    auditoria: {\n      evento_persistido: true,\n      segredo_exposto_no_workflow: false,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "22757a9e-a123-4bb6-a4f6-1e6939a8de53",
+      "name": "Registrar Persistência",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Evento Seguro do LAB-09": {
+      "main": [
+        [
+          {
+            "node": "Configuração Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração Elastic": {
+      "main": [
+        [
+          {
+            "node": "Validar Evento para Persistência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Evento para Persistência": {
+      "main": [
+        [
+          {
+            "node": "Preparar Documento Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar Documento Elastic": {
+      "main": [
+        [
+          {
+            "node": "Elastic Está Configurado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Elastic Está Configurado?": {
+      "main": [
+        [
+          {
+            "node": "Persistir Evento no Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Pendência Elastic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persistir Evento no Elastic": {
+      "main": [
+        [
+          {
+            "node": "Registrar Persistência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

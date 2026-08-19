@@ -1,0 +1,337 @@
+{
+  "name": "LAB-14 — Alertas e Dashboard",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "2a2a2ea4-b545-4d9b-ae68-2a65c99e9ab0",
+      "name": "Receber Evento de Observabilidade",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1040,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Recebe eventos normalizados do LAB-12 e futuros eventos do LAB-13."
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nreturn [{\n  json: {\n    entrada: input,\n    configuracao: {\n      projeto: 'Lab Sec Automação',\n      workflow: 'LAB-14 — Alertas e Dashboard',\n      grafana: {\n        base_url: 'PENDENTE',\n        datasource_uid: 'PENDENTE',\n        folder_uid: 'PENDENTE',\n        dashboard_uid: 'labsec-overview',\n        dashboard_title: 'Lab Sec Automação — Visão Geral'\n      },\n      politica: {\n        exigir_https_em_producao: true,\n        coletar_segredos: false,\n        criar_alerta_para_atencao: true,\n        criar_alerta_para_critico: true,\n        registrar_eventos_ok: true,\n        deny_by_default: true\n      }\n    }\n  }\n}];"
+      },
+      "id": "43a3b542-13b1-4847-b3c6-f7d21034613b",
+      "name": "Configuração Grafana e Alertas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -820,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const e = $json.entrada ?? {};\nconst nivel = String(\n  e.labsec?.nivel ??\n  e.saude?.nivel ??\n  e.nivel ??\n  'OK'\n).toUpperCase();\n\nconst metricas =\n  e.observabilidade?.metricas ??\n  e.metricas ??\n  {};\n\nconst motivos =\n  e.labsec?.motivos ??\n  e.saude?.motivos ??\n  [];\n\nreturn [{\n  json: {\n    ...$json,\n    observabilidade: {\n      nivel,\n      precisa_atencao: ['ATENCAO','CRITICO','CRÍTICO'].includes(nivel),\n      motivos: Array.isArray(motivos) ? motivos : [String(motivos)],\n      metricas,\n      origem_workflow: e.labsec?.workflow ?? e.workflow ?? e.origem ?? 'desconhecido',\n      correlation_id: e.correlation_id ?? e.origem?.correlation_id ?? null,\n      timestamp: e['@timestamp'] ?? new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "9bf69e87-15df-421a-af5c-676d81354f8c",
+      "name": "Normalizar Evento para Dashboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json.observabilidade;\nlet severidade = 'INFO';\nlet prioridade = 4;\n\nif (d.nivel === 'CRITICO' || d.nivel === 'CRÍTICO') {\n  severidade = 'CRITICO';\n  prioridade = 1;\n} else if (d.nivel === 'ATENCAO') {\n  severidade = 'ALTO';\n  prioridade = 2;\n}\n\nreturn [{\n  json: {\n    ...$json,\n    classificacao: {\n      severidade,\n      prioridade,\n      gerar_alerta: d.precisa_atencao,\n      classificado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "ca7ed212-b97c-47f6-9c61-d5554e09b8cd",
+      "name": "Classificar Alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -380,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "b619e7c6-00c8-4b7e-afc5-8d904983030d",
+              "leftValue": "={{ $json.classificacao.gerar_alerta }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dc8298a9-eb49-45cb-bddb-0dee1e69e1f8",
+      "name": "Gerar Alerta?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    ...d,\n    alerta: {\n      status: 'ABERTO',\n      severidade: d.classificacao.severidade,\n      prioridade: d.classificacao.prioridade,\n      titulo: `[${d.classificacao.severidade}] Lab Sec Automação — ${d.observabilidade.origem_workflow}`,\n      descricao: d.observabilidade.motivos.join(' | '),\n      correlation_id: d.observabilidade.correlation_id,\n      criado_em: new Date().toISOString(),\n      acao_recomendada: d.classificacao.severidade === 'CRITICO'\n        ? 'Investigar imediatamente a origem do evento e validar impacto.'\n        : 'Revisar o componente afetado e acompanhar recorrência.'\n    }\n  }\n}];"
+      },
+      "id": "7826e90a-1f32-4e07-a382-09317fb1f922",
+      "name": "Gerar Payload de Alerta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    ...d,\n    dashboard: {\n      title: d.configuracao.grafana.dashboard_title,\n      uid: d.configuracao.grafana.dashboard_uid,\n      snapshot: {\n        nivel: d.observabilidade.nivel,\n        origem_workflow: d.observabilidade.origem_workflow,\n        metricas: d.observabilidade.metricas,\n        motivos: d.observabilidade.motivos,\n        timestamp: d.observabilidade.timestamp\n      }\n    }\n  }\n}];"
+      },
+      "id": "b19c65a1-a11d-4d63-aecf-63d7fbd70c31",
+      "name": "Gerar Payload de Dashboard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        80,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "id": "b88857c5-4069-4c5a-87d4-e79ff5aa0436",
+      "name": "Consolidar Alerta e Dashboard",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst base = String(d.configuracao?.grafana?.base_url ?? '').trim().replace(/\\/$/, '');\n\nconst configured =\n  base &&\n  base !== 'PENDENTE' &&\n  /^https:\\/\\//i.test(base);\n\nreturn [{\n  json: {\n    ...d,\n    grafana_status: {\n      configurado: Boolean(configured),\n      base_url: configured ? base : null,\n      pronto_para_envio: Boolean(configured)\n    }\n  }\n}];"
+      },
+      "id": "1aa00979-ac6c-43ec-8581-629fc83fbb9d",
+      "name": "Grafana Está Configurado?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        540,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "995c95f1-daca-4199-a8be-bfcf4247a889",
+              "leftValue": "={{ $json.grafana_status.pronto_para_envio }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b5d1e54a-7eb1-4c01-815f-6d69fff271a9",
+      "name": "Enviar para Grafana?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    projeto: d.configuracao.projeto,\n    workflow: d.configuracao.workflow,\n    status: 'aguardando_configuracao_grafana',\n    observabilidade: d.observabilidade,\n    classificacao: d.classificacao,\n    alerta: d.alerta ?? null,\n    dashboard: d.dashboard ?? null,\n    grafana: {\n      configurado: false,\n      motivo: 'Endpoint/datasource do Grafana ainda não configurado.'\n    },\n    auditoria: {\n      segredo_exposto_no_workflow: false,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "8639b083-6d50-48c9-bae4-af69c4127977",
+      "name": "Registrar Pendência Grafana",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    projeto: d.configuracao.projeto,\n    workflow: d.configuracao.workflow,\n    status: 'pronto_para_integracao_grafana',\n    observabilidade: d.observabilidade,\n    classificacao: d.classificacao,\n    alerta: d.alerta ?? null,\n    dashboard: d.dashboard ?? null,\n    grafana: d.grafana_status,\n    auditoria: {\n      segredo_exposto_no_workflow: false,\n      registrado_em: new Date().toISOString()\n    }\n  }\n}];"
+      },
+      "id": "cb04c0b0-294c-4929-b50e-2a0c59538544",
+      "name": "Registrar Preparação Grafana",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Receber Evento de Observabilidade": {
+      "main": [
+        [
+          {
+            "node": "Configuração Grafana e Alertas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração Grafana e Alertas": {
+      "main": [
+        [
+          {
+            "node": "Normalizar Evento para Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar Evento para Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Classificar Alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Alerta": {
+      "main": [
+        [
+          {
+            "node": "Gerar Alerta?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Alerta?": {
+      "main": [
+        [
+          {
+            "node": "Gerar Payload de Alerta",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gerar Payload de Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Payload de Alerta": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Alerta e Dashboard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerar Payload de Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Alerta e Dashboard",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Consolidar Alerta e Dashboard": {
+      "main": [
+        [
+          {
+            "node": "Grafana Está Configurado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grafana Está Configurado?": {
+      "main": [
+        [
+          {
+            "node": "Enviar para Grafana?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar para Grafana?": {
+      "main": [
+        [
+          {
+            "node": "Registrar Preparação Grafana",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar Pendência Grafana",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}

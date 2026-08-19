@@ -1,0 +1,250 @@
+{
+  "name": "LAB-01 — Observabilidade do n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "4bd96f5b-c08a-4ebe-9653-2ae2dbfa81ee",
+      "name": "Executar a Cada 5 Minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -980,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{\n  json: {\n    projeto: 'Lab Sec Automação',\n    workflow: 'LAB-01 — Observabilidade do n8n',\n    timezone: 'America/Sao_Paulo',\n    n8n_base_url: 'https://SEU-N8N.exemplo.com',\n    lookback_minutes: 15,\n    execution_limit: 100,\n    workflow_limit: 250,\n    lab_name_prefix: 'LAB-',\n    modos_teste: ['manual', 'test'],\n    limites: {\n      taxa_erro_aviso_pct: 10,\n      taxa_erro_critico_pct: 25,\n      execucao_lenta_ms: 60000,\n      execucoes_lentas_aviso: 3,\n      execucoes_lentas_critico: 10\n    },\n    politicas: {\n      somente_leitura: true,\n      coletar_segredos: false,\n      alterar_configuracao: false,\n      separar_teste_de_producao: true,\n      separar_instancia_de_lab: true\n    }\n  }\n}];"
+      },
+      "id": "c9d82d6a-0663-4b76-bf8d-5df0c54d9fef",
+      "name": "Configuração de Produção",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Configuração de Produção').first().json.n8n_base_url + '/healthz' }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "7f4fd4bf-eff5-4694-a7ca-1fca4c2628b9",
+      "name": "Consultar Saúde do n8n",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -540,
+        0
+      ],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "url": "={{ $('Configuração de Produção').first().json.n8n_base_url + '/api/v1/executions?limit=' + $('Configuração de Produção').first().json.execution_limit }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "a9e98e68-f2d5-4b64-a068-f55415b5d7b3",
+      "name": "Consultar Execuções Recentes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -320,
+        0
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Credencial n8n - API Somente Leitura"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "url": "={{ $('Configuração de Produção').first().json.n8n_base_url + '/api/v1/workflows?limit=' + $('Configuração de Produção').first().json.workflow_limit }}",
+        "options": {
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "cursor",
+                    "value": "={{ $response.body.nextCursor }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.nextCursor }}",
+              "limitPagesFetched": true,
+              "maxRequests": 50,
+              "requestInterval": 50
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "id": "661d474f-690f-4068-89b8-06f65c7bccc0",
+      "name": "Consultar Workflows",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -100,
+        0
+      ],
+      "continueOnFail": true,
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Credencial n8n - API Somente Leitura"
+        }
+      },
+      "notesInFlow": true,
+      "notes": "Consulta paginada da API pública do n8n. Usa nextCursor como query parameter cursor até a última página. Limite de segurança: 50 páginas."
+    },
+    {
+      "parameters": {
+        "jsCode": "const cfg = $('Configuração de Produção').first().json;\nconst healthNode = $('Consultar Saúde do n8n').first().json;\nconst execNode = $('Consultar Execuções Recentes').first().json;\n\n// O HTTP Request com paginação pode produzir uma resposta por página.\n// Lemos todas as saídas do node e consolidamos todos os arrays \"data\".\nconst wfPages = $('Consultar Workflows').all().map(item => item.json ?? {});\nconst lastWfPage = wfPages.length ? wfPages[wfPages.length - 1] : {};\n\nconst now = new Date();\nconst cutoff = new Date(now.getTime() - cfg.lookback_minutes * 60 * 1000);\nconst modosTeste = new Set((cfg.modos_teste || []).map(v => String(v).toLowerCase()));\n\nconst healthOk = !healthNode?.error &&\n  (\n    healthNode?.status === 'ok' ||\n    healthNode?.status === 'OK' ||\n    healthNode?.status === true ||\n    Object.keys(healthNode || {}).length > 0\n  );\n\nlet executions = Array.isArray(execNode?.data)\n  ? execNode.data\n  : (Array.isArray(execNode) ? execNode : []);\n\nlet workflows = wfPages.flatMap(page => {\n  if (Array.isArray(page?.data)) return page.data;\n  if (Array.isArray(page)) return page;\n  return [];\n});\n\n// Remove duplicidade por ID, caso a API devolva algum item repetido entre páginas.\nconst workflowsUnicosMap = new Map();\nfor (const w of workflows) {\n  const key = String(w?.id ?? '');\n  if (!key) continue;\n  workflowsUnicosMap.set(key, w);\n}\nworkflows = [...workflowsUnicosMap.values()];\n\n// Workflows arquivados/deletados logicamente não entram no inventário operacional.\nconst workflowsAtuais = workflows.filter(w => w?.isArchived !== true);\n\nconst wfMap = new Map(workflowsAtuais.map(w => [String(w.id), {\n  id: w.id ?? null,\n  name: w.name ?? null,\n  active: w.active ?? null,\n  isArchived: w.isArchived ?? null\n}]));\n\nexecutions = executions.filter(e => {\n  const dt = e.startedAt || e.startTime || e.createdAt;\n  if (!dt) return true;\n  const d = new Date(dt);\n  return !Number.isNaN(d.getTime()) && d >= cutoff;\n});\n\nconst normalized = executions.map(e => {\n  const start = e.startedAt ? new Date(e.startedAt) : null;\n  const stop = e.stoppedAt ? new Date(e.stoppedAt) : null;\n\n  const durationMs =\n    start && stop &&\n    !Number.isNaN(start.getTime()) &&\n    !Number.isNaN(stop.getTime())\n      ? Math.max(0, stop.getTime() - start.getTime())\n      : null;\n\n  const mode = String(e.mode ?? 'unknown').toLowerCase();\n  const ambiente = modosTeste.has(mode) ? 'teste' : 'producao';\n  const wf = wfMap.get(String(e.workflowId)) || {};\n  const workflowName = wf.name || null;\n  const escopo =\n    workflowName && workflowName.startsWith(cfg.lab_name_prefix)\n      ? 'lab'\n      : 'instancia';\n\n  return {\n    id: e.id ?? null,\n    workflowId: e.workflowId ?? null,\n    workflowName,\n    workflowActive: wf.active ?? null,\n    status: String(e.status ?? (e.finished === true ? 'success' : 'unknown')).toLowerCase(),\n    mode,\n    ambiente,\n    escopo,\n    startedAt: e.startedAt ?? null,\n    stoppedAt: e.stoppedAt ?? null,\n    finished: e.finished ?? null,\n    durationMs\n  };\n});\n\nfunction resumo(lista) {\n  const total = lista.length;\n  const errors = lista.filter(e => ['error','failed','crashed'].includes(e.status)).length;\n  const success = lista.filter(e => ['success','completed'].includes(e.status)).length;\n  const running = lista.filter(e => ['running','new','waiting'].includes(e.status)).length;\n  const slow = lista.filter(\n    e => Number.isFinite(e.durationMs) &&\n         e.durationMs >= cfg.limites.execucao_lenta_ms\n  ).length;\n\n  const errorRate =\n    total > 0\n      ? Number(((errors / total) * 100).toFixed(2))\n      : 0;\n\n  const durations = lista\n    .filter(e => Number.isFinite(e.durationMs))\n    .map(e => e.durationMs);\n\n  const avgDuration =\n    durations.length\n      ? Math.round(durations.reduce((a,b) => a+b, 0) / durations.length)\n      : 0;\n\n  const maxDuration =\n    durations.length\n      ? Math.max(...durations)\n      : 0;\n\n  return {\n    execucoes_total: total,\n    execucoes_sucesso: success,\n    execucoes_erro: errors,\n    execucoes_em_andamento: running,\n    taxa_erro_pct: errorRate,\n    execucoes_lentas: slow,\n    duracao_media_ms: avgDuration,\n    duracao_maxima_ms: maxDuration\n  };\n}\n\nconst prodInstancia = normalized.filter(e => e.ambiente === 'producao');\nconst testInstancia = normalized.filter(e => e.ambiente === 'teste');\nconst prodLab = normalized.filter(e => e.ambiente === 'producao' && e.escopo === 'lab');\nconst testLab = normalized.filter(e => e.ambiente === 'teste' && e.escopo === 'lab');\n\nconst workflowsLab = workflowsAtuais\n  .filter(w => String(w.name || '').startsWith(cfg.lab_name_prefix))\n  .map(w => ({\n    id: w.id ?? null,\n    nome: w.name ?? null,\n    ativo: w.active ?? null,\n    arquivado: w.isArchived ?? false\n  }))\n  .sort((a, b) =>\n    String(a.nome).localeCompare(\n      String(b.nome),\n      'pt-BR',\n      { numeric: true }\n    )\n  );\n\nreturn [{\n  json: {\n    projeto: cfg.projeto,\n    workflow: cfg.workflow,\n    timestamp: now.toISOString(),\n    timezone: cfg.timezone,\n    janela_minutos: cfg.lookback_minutes,\n\n    health: {\n      ok: healthOk,\n      raw: healthNode\n    },\n\n    metricas: {\n      instancia: {\n        producao: resumo(prodInstancia),\n        testes: resumo(testInstancia)\n      },\n      lab: {\n        producao: resumo(prodLab),\n        testes: resumo(testLab)\n      }\n    },\n\n    detalhes: {\n      workflows_lab: workflowsLab,\n      total_workflows_lab_atuais: workflowsLab.length,\n      execucoes_lab: normalized.filter(e => e.escopo === 'lab')\n    },\n\n    limites: cfg.limites,\n\n    coleta: {\n      execucoes_api_ok: !execNode?.error,\n      workflows_api_ok: wfPages.length > 0 && !wfPages.some(p => p?.error),\n      saude_api_ok: !healthNode?.error,\n\n      execucoes_paginacao_pendente: Boolean(execNode?.nextCursor),\n\n      // Deve ficar false quando a paginação nativa concluir na última página.\n      workflows_paginacao_pendente: Boolean(lastWfPage?.nextCursor),\n\n      workflows_paginas_coletadas: wfPages.length,\n      workflows_recebidos_api: workflows.length,\n      workflows_atuais_considerados: workflowsAtuais.length\n    },\n\n    politicas: cfg.politicas\n  }\n}];"
+      },
+      "id": "120962f1-5a6d-43a9-959a-59b16ecafa9b",
+      "name": "Correlacionar Instância e LAB",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        120,
+        0
+      ],
+      "notesInFlow": true,
+      "notes": "Consolida todas as páginas retornadas por Consultar Workflows, remove duplicidades, ignora arquivados e correlaciona execuções com os workflows LAB atuais."
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst l = d.limites;\n\nfunction classificar(m, healthOk, coletaOk, rotulo) {\n  let nivel = 'OK';\n  const motivos = [];\n\n  if (!healthOk) {\n    nivel = 'CRITICO';\n    motivos.push(`Saúde do n8n indisponível para ${rotulo}.`);\n  }\n\n  if (!coletaOk) {\n    nivel = 'CRITICO';\n    motivos.push(`Falha de coleta para ${rotulo}.`);\n  }\n\n  if (m.execucoes_total > 0) {\n    if (m.taxa_erro_pct >= l.taxa_erro_critico_pct) {\n      nivel = 'CRITICO';\n      motivos.push(`Taxa de erro em ${m.taxa_erro_pct}% para ${rotulo}.`);\n    } else if (m.taxa_erro_pct >= l.taxa_erro_aviso_pct && nivel !== 'CRITICO') {\n      nivel = 'AVISO';\n      motivos.push(`Taxa de erro em ${m.taxa_erro_pct}% para ${rotulo}.`);\n    }\n\n    if (m.execucoes_lentas >= l.execucoes_lentas_critico) {\n      nivel = 'CRITICO';\n      motivos.push(`${m.execucoes_lentas} execuções lentas em ${rotulo}.`);\n    } else if (m.execucoes_lentas >= l.execucoes_lentas_aviso && nivel === 'OK') {\n      nivel = 'AVISO';\n      motivos.push(`${m.execucoes_lentas} execuções lentas em ${rotulo}.`);\n    }\n  } else if (nivel === 'OK') {\n    motivos.push(`Sem execuções de produção em ${rotulo} na janela.`);\n  }\n\n  if (!motivos.length) motivos.push(`${rotulo} dentro dos limites definidos.`);\n\n  return {\n    nivel,\n    precisa_atencao: nivel !== 'OK',\n    motivos,\n    status: nivel === 'OK' ? 'saudavel' : (nivel === 'AVISO' ? 'degradado' : 'critico')\n  };\n}\n\nconst coletaOk = d.coleta.execucoes_api_ok && d.coleta.workflows_api_ok;\nconst instancia = classificar(d.metricas.instancia.producao, d.health.ok, coletaOk, 'instância n8n');\nconst lab = classificar(d.metricas.lab.producao, d.health.ok, coletaOk, 'Lab Sec Automação');\n\nreturn [{\n  json: {\n    ...d,\n    avaliacao: { instancia, lab },\n    status: {\n      instancia: instancia.status,\n      lab: lab.status\n    }\n  }\n}];"
+      },
+      "id": "8e3b35f0-eca8-41a3-a7a9-6308046150d7",
+      "name": "Classificar Saúde Global e LAB",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\n\nreturn [{\n  json: {\n    event: {\n      dataset: 'labsec.n8n.observability',\n      kind: 'metric',\n      category: ['process'],\n      type: ['info'],\n      outcome: d.status.lab === 'saudavel' ? 'success' : 'failure'\n    },\n    labsec: {\n      projeto: d.projeto,\n      componente: 'n8n',\n      workflow: d.workflow,\n      instancia: d.avaliacao.instancia,\n      lab: d.avaliacao.lab\n    },\n    n8n: {\n      health_ok: d.health.ok,\n      janela_minutos: d.janela_minutos,\n      instancia: d.metricas.instancia,\n      lab: d.metricas.lab,\n      workflows_lab: d.detalhes.workflows_lab\n    },\n    '@timestamp': d.timestamp,\n    auditoria: {\n      somente_leitura: true,\n      segredos_coletados: false,\n      testes_excluidos_da_saude_producao: true,\n      separacao_instancia_lab: true,\n      origem: 'LAB-01 — Observabilidade do n8n'\n    }\n  }\n}];"
+      },
+      "id": "9f614ab1-d95d-4e7a-b002-90cf0b0235bb",
+      "name": "Gerar Evento de Observabilidade",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        600,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Executar a Cada 5 Minutos": {
+      "main": [
+        [
+          {
+            "node": "Configuração de Produção",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuração de Produção": {
+      "main": [
+        [
+          {
+            "node": "Consultar Saúde do n8n",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Saúde do n8n": {
+      "main": [
+        [
+          {
+            "node": "Consultar Execuções Recentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Execuções Recentes": {
+      "main": [
+        [
+          {
+            "node": "Consultar Workflows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar Workflows": {
+      "main": [
+        [
+          {
+            "node": "Correlacionar Instância e LAB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Correlacionar Instância e LAB": {
+      "main": [
+        [
+          {
+            "node": "Classificar Saúde Global e LAB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classificar Saúde Global e LAB": {
+      "main": [
+        [
+          {
+            "node": "Gerar Evento de Observabilidade",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo"
+  },
+  "tags": []
+}
