@@ -22,6 +22,10 @@ GitHub: [@Paula-Tech007](https://github.com/Paula-Tech007)
 
 `SOC` ◆ `Threat Intelligence` ◆ `n8n` ◆ `MCP` ◆ `Human-in-the-loop` ◆ `Audit by design`
 
+<p align="center">
+  <img src="assets/lab-sec-cover.png" alt="Capa do Lab Sec Automação com identidade cyberpunk de automação e segurança" width="900">
+</p>
+
 </div>
 
 ---
@@ -42,6 +46,17 @@ A proposta é oferecer uma base de portfólio e estudo para automação de segur
 - Como permitir IA e MCP sem abrir espaço para execução irrestrita de ações?
 - Como registrar decisões, aprovações e falhas sem expor segredos?
 
+## ◈ Destaques
+
+<p align="center">
+  <img src="assets/lab-sec-destaques.png" alt="Destaques do Lab Sec Automação: SOC, CTI, IA governada, MCP, SOAR e observabilidade" width="900">
+</p>
+
+- Arquitetura orientada a governança, auditoria e menor privilégio.
+- Integração entre n8n, MISP, MCP, IA controlada, SOAR e observabilidade.
+- Human-in-the-loop para ações sensíveis, com rastreabilidade por `correlation_id`.
+- Workflows documentados individualmente para estudo, portfólio e evolução segura.
+
 ## Objetivo do projeto
 
 Demonstrar uma arquitetura de automação segura para SOC, threat intelligence e SOAR, preservando separação de responsabilidades entre coleta, enriquecimento, decisão, aprovação, auditoria e observabilidade.
@@ -49,6 +64,10 @@ Demonstrar uma arquitetura de automação segura para SOC, threat intelligence e
 O laboratório não substitui uma implantação produtiva. Ele fornece uma estrutura auditável e extensível para evoluir automações reais com menor privilégio, deny-by-default e Human-in-the-loop para ações sensíveis.
 
 ## Arquitetura
+
+<p align="center">
+  <img src="assets/lab-sec-arquitetura.png" alt="Imagem conceitual da arquitetura do Lab Sec Automação" width="900">
+</p>
 
 ```mermaid
 flowchart TD
