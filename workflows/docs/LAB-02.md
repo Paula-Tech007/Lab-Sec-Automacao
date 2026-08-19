@@ -1,44 +1,49 @@
-# ? LAB-02 ? Integra??o Elastic
+# ◈ LAB-02 — Integração Elastic
 
 > Prepara e envia documentos operacionais para Elasticsearch.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
 | Workflow | LAB-02 — Integração Elastic |
 | Arquivo | `LAB-02-Integracao-Elastic.json` |
-| Status atual | ESTRUTURADO / AGUARDANDO ENDPOINT E CREDENCIAL ELASTIC |
+| Status atual | ESTRUTURADO / AGUARDANDO ELASTIC |
 | Nodes | 8 |
-| Conex?es de origem | 6 |
+| Conexões de origem | 6 |
+| Dependências principais | Elastic, credencial n8n |
 
 ## Objetivo
 
-Padronizar envio de documentos do laborat?rio para Elastic sem armazenar chave no workflow.
+Estruturar o envio de documentos do laboratório para o Elastic, preservando formato auditável e campos mínimos.
 
 ## Responsabilidade
 
-Validar endpoint, montar documento de ingest?o, enviar ao ?ndice e confirmar resposta.
+Validar payload, montar documento e enviar ao índice configurado quando o Elastic estiver disponível.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de persist?ncia operacional.
+Camada de persistência operacional para eventos e resultados normalizados.
 
 ## Fluxo de dados
 
-Recebe payload, prepara documento, verifica endpoint, envia ao Elastic quando configurado e retorna status.
+- Recebe evento normalizado.
+- Valida campos obrigatórios e metadados.
+- Monta documento compatível com Elastic.
+- Envia para endpoint parametrizado.
+- Retorna status de persistência.
 
 ## Entrada
 
-Objeto JSON operacional produzido por outro LAB.
+Evento operacional normalizado, preferencialmente com correlation_id.
 
-## Sa?da
+## Saída
 
-Status de indexa??o e metadados do documento persistido.
+Confirmação de indexação ou erro controlado de integração.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Evento do LAB | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração Elastic | n8n-nodes-base.code |
@@ -49,75 +54,90 @@ Status de indexa??o e metadados do documento persistido.
 | 7 | Enviar ao Elasticsearch | n8n-nodes-base.httpRequest |
 | 8 | Validar Indexação Elastic | n8n-nodes-base.code |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| Enviar ao Elasticsearch | httpHeaderAuth | Credencial n8n - Elastic API Key |
+- LAB — Elastic API Key
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-ELASTIC_BASE_URL ou `https://SEU-ELASTIC.exemplo.com`.
+## Endpoints necessários
 
-## Depend?ncias
+- ELASTIC_BASE_URL=https://SEU-ELASTIC.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 Elastic, credencial n8n
 
-## Integra??es
+## Integrações
 
-Elasticsearch API.
+- Elastic / Elasticsearch
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-02-Integracao-Elastic.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO / AGUARDANDO ELASTIC
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-02-Integracao-Elastic.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Executar com Elastic de laboratório configurado e payload fictício seguro.
 
 ## Resultado esperado
 
-Documento indexado ou bloqueado at? endpoint/credencial estarem prontos.
+Documento aceito pelo Elastic e resposta tratada pelo workflow.
 
 ## Erros comuns
 
-Endpoint pendente, credencial incorreta, falha TLS, erro 401/403 ou ?ndice inexistente.
+- Endpoint Elastic ausente.
+- Credencial sem permissão de escrita no índice.
+- Mapeamento incompatível.
+- Payload sem campos obrigatórios.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Habilitar HTTPS, ?ndice dedicado, reten??o, ILM, escopo m?nimo da chave e tratamento de falhas.
+- Criar índice dedicado.
+- Aplicar TLS.
+- Usar API key com escopo mínimo.
+- Definir ILM/retenção.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

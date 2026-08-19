@@ -1,117 +1,138 @@
-# ? LAB-06 ? MCP Server ? Tools Seguras
+# ◈ LAB-06 — MCP Server — Tools Seguras
 
-> Exp?e tools MCP seguras, come?ando por consulta de status.
+> Expõe tools MCP seguras, começando por consulta de status.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
 | Workflow | LAB-06 — MCP Server — Tools Seguras |
 | Arquivo | `LAB-06-MCP-Server-Tools-Seguras.json` |
-| Status atual | ESTRUTURADO / TESTE MCP PENDENTE POR DEPEND?NCIA DE INFRAESTRUTURA |
+| Status atual | ESTRUTURADO / TESTE MCP PENDENTE |
 | Nodes | 2 |
-| Conex?es de origem | 1 |
+| Conexões de origem | 1 |
+| Dependências principais | n8n MCP, bearer auth |
 
 ## Objetivo
 
-Oferecer tools MCP somente leitura para consulta do estado do laborat?rio.
+Disponibilizar tools MCP restritas e documentadas para consumo por clientes controlados.
 
 ## Responsabilidade
 
-Publicar tool segura, responder com estado conhecido e n?o executar comandos externos.
+Receber chamadas MCP autenticadas, validar tool e responder apenas operações permitidas.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de exposi??o controlada de tools.
+Camada servidora MCP, atrás de autenticação e governança.
 
 ## Fluxo de dados
 
-MCP recebe chamada autenticada, executa tool de consulta e devolve JSON de status.
+- Recebe requisição MCP autenticada.
+- Valida operação solicitada.
+- Executa tool segura.
+- Retorna resposta estruturada.
+- Registra auditoria.
 
 ## Entrada
 
-Chamada MCP autenticada para `consultar_status_lab`.
+Requisição MCP com tool permitida e argumentos esperados.
 
-## Sa?da
+## Saída
 
-JSON com status de componentes e pol?ticas de seguran?a.
+Resposta da tool ou erro controlado por deny-by-default.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | MCP Server — Lab Sec Automação | @n8n/n8n-nodes-langchain.mcpTrigger |
 | 2 | consultar_status_lab | @n8n/n8n-nodes-langchain.toolCode |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| MCP Server — Lab Sec Automação | httpBearerAuth | Credencial n8n - MCP Bearer |
+- LAB — MCP Server Bearer
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-Endpoint MCP publicado pelo n8n em HTTPS.
+## Endpoints necessários
 
-## Depend?ncias
+- MCP_SERVER_URL=https://SEU-MCP.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 n8n MCP, bearer auth
 
-## Integra??es
+## Integrações
 
-MCP Client LAB-05 e agente LAB-07.
+- MCP
+- n8n Webhook
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-06-MCP-Server-Tools-Seguras.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO / TESTE MCP PENDENTE
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-06-MCP-Server-Tools-Seguras.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Executar chamada de laboratório para `consultar_status_lab` usando autenticação configurada no n8n.
 
 ## Resultado esperado
 
-Status do laborat?rio retornado em modo somente leitura.
+Tool permitida responde status do laboratório; demais operações são recusadas.
 
 ## Erros comuns
 
-Autentica??o ausente, MCP n?o publicado, client sem acesso ou tool fora do cat?logo.
+- Bearer Auth ausente.
+- Tool desconhecida.
+- Contrato de entrada inválido.
+- Infraestrutura MCP pendente.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Manter cat?logo m?nimo, sem shell/SSH/filesystem, com autentica??o, auditoria e rate limit.
+- Publicar somente via HTTPS.
+- Aplicar rate limit.
+- Revisar allowlist a cada mudança.
+- Separar ambiente de teste e produção.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

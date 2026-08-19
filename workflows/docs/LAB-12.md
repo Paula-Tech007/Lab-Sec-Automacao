@@ -1,8 +1,8 @@
-# ? LAB-12 ? Observabilidade do Lab Sec
+# ◈ LAB-12 — Observabilidade do Lab Sec
 
-> Consolida m?tricas operacionais do laborat?rio.
+> Consolida métricas operacionais do laboratório.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,39 @@
 | Arquivo | `LAB-12-Observabilidade-Lab-Sec.json` |
 | Status atual | ESTRUTURADO |
 | Nodes | 7 |
-| Conex?es de origem | 6 |
+| Conexões de origem | 6 |
+| Dependências principais | Eventos de observabilidade |
 
 ## Objetivo
 
-Gerar vis?o operacional agregada do Lab Sec.
+Consolidar métricas dos LABs para leitura operacional e saúde do ambiente.
 
 ## Responsabilidade
 
-Normalizar contadores, calcular taxa de erro e classificar sa?de do laborat?rio.
+Normalizar eventos de observabilidade e calcular indicadores de execução, erro, latência e dependências.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de m?tricas internas do laborat?rio.
+Camada de observabilidade própria do Lab Sec.
 
 ## Fluxo de dados
 
-Recebe m?tricas brutas, converte valores, calcula indicadores e produz objeto de observabilidade.
+- Recebe evento de observabilidade.
+- Valida origem e categoria.
+- Calcula métricas derivadas.
+- Prepara saída para consumo por Prometheus/Grafana.
 
 ## Entrada
 
-M?tricas de execu??o, MCP, IA e aprova??es.
+Eventos de execução, erro, saúde, MCP, IA, aprovação e auditoria.
 
-## Sa?da
+## Saída
 
-M?tricas normalizadas e status de sa?de.
+Métricas consolidadas do laboratório.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Estado do Lab | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração de Observabilidade | n8n-nodes-base.code |
@@ -48,75 +52,93 @@ M?tricas normalizadas e status de sa?de.
 | 6 | Gerar Evento de Observabilidade | n8n-nodes-base.code |
 | 7 | Precisa de Atenção? | n8n-nodes-base.if |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| N/A | N/A | Nenhuma obrigat?ria no export atual. |
+- Não exige segredo no fluxo base
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-N?o requer endpoint externo no export atual.
+## Endpoints necessários
 
-## Depend?ncias
+- PROMETHEUS_BASE_URL=https://SEU-PROMETHEUS.exemplo.com
+- GRAFANA_BASE_URL=https://SEU-GRAFANA.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 Eventos de observabilidade
 
-## Integra??es
+## Integrações
 
-LAB-01, LAB-13 e LAB-14.
+- LAB-01
+- LAB-13
+- LAB-14
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-12-Observabilidade-Lab-Sec.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-12-Observabilidade-Lab-Sec.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Enviar evento fictício de observabilidade e validar métricas calculadas.
 
 ## Resultado esperado
 
-M?tricas consolidadas para exposi??o e alertas.
+Métricas consistentes para erro, sucesso, duração, saúde e pendências.
 
 ## Erros comuns
 
-Campos ausentes, contadores n?o num?ricos ou origem sem correlation ID.
+- Evento sem origem.
+- Categoria desconhecida.
+- timestamp ausente.
+- Métrica fora do contrato.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Padronizar labels, preservar s?rie temporal e definir limites de alerta.
+- Definir contrato de métricas.
+- Monitorar cardinalidade.
+- Padronizar labels.
+- Separar métricas de produção e testes.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

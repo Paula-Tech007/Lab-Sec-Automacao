@@ -1,23 +1,14 @@
 flowchart TD
-  A[Eventos / Alertas / IOC] --> B[n8n Orchestration]
-  B --> C[Validacao e Normalizacao]
-  C --> D[MISP CTI - Somente Leitura]
-  C --> E[Observabilidade]
-  D --> F[SOAR Laboratorial]
-  E --> F
-  F --> G[Agente IA Controlado]
-  G --> H[MCP Client - LAB-05]
-  H --> I[MCP Server - LAB-06]
-  G --> J{Governanca de Autonomia}
-  J --> K[Nivel 1 - Automatico]
-  J --> L[Nivel 2 - Aprovacao Humana]
-  J --> M[Nivel 3 - Bloqueado]
-  L --> N[Human-in-the-loop - LAB-08]
-  K --> O[Auditoria Central - LAB-09]
-  N --> O
-  M --> O
-  I --> O
-  O --> P[Elastic]
-  O --> Q[Prometheus]
-  P --> R[Grafana]
-  Q --> R
+  A[Eventos / Alertas / IOC] --> B[n8n]
+  B --> C[MISP / Elastic / Observabilidade]
+  C --> D[SOAR]
+  D --> E[Agente IA Controlado]
+  E --> F[MCP]
+  F --> G{Governanca}
+  G --> H[Nivel 1 - Automatico]
+  G --> I[Nivel 2 - Aprovacao Humana]
+  G --> J[Nivel 3 - Bloqueado]
+  H --> K[Auditoria]
+  I --> K
+  J --> K
+  K --> L[Elastic / Prometheus / Grafana]

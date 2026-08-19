@@ -1,8 +1,8 @@
-# ? LAB-10 ? SOAR Laboratorial
+# ◈ LAB-10 — SOAR Laboratorial
 
-> Orquestra caso SOAR com enriquecimento, IA, governan?a e auditoria.
+> Orquestra caso SOAR com enriquecimento, IA, governança e auditoria.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,41 @@
 | Arquivo | `LAB-10-SOAR-Laboratorial.json` |
 | Status atual | ESTRUTURADO |
 | Nodes | 16 |
-| Conex?es de origem | 13 |
+| Conexões de origem | 13 |
+| Dependências principais | LAB-03, LAB-07, LAB-08, LAB-09 |
 
 ## Objetivo
 
-Demonstrar fluxo SOAR seguro sem conten??o real autom?tica.
+Demonstrar orquestração SOAR ponta a ponta em ambiente laboratorial.
 
 ## Responsabilidade
 
-Normalizar caso, consultar contexto, chamar agente controlado, avaliar aprova??o e registrar auditoria.
+Encadear enriquecimento, análise, classificação de autonomia, aprovação/bloqueio e auditoria.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de orquestra??o de resposta.
+Orquestrador central do laboratório de segurança.
 
 ## Fluxo de dados
 
-Evento entra, IOC ? preparado, contexto ? enriquecido, agente classifica autonomia, a??o ? aprovada/bloqueada e auditoria ? registrada.
+- Recebe evento ou alerta.
+- Enriquece IOC quando aplicável.
+- Aciona agente controlado.
+- Classifica autonomia.
+- Encaminha para ação, aprovação ou bloqueio.
+- Registra auditoria e observabilidade.
 
 ## Entrada
 
-Alerta, IOC, severidade, origem, t?tulo, requester e correlation ID.
+Alerta, IOC, severidade, origem, requester e correlation_id.
 
-## Sa?da
+## Saída
 
-Caso SOAR consolidado com decis?o, contexto, status e auditoria.
+Caso SOAR normalizado com decisão e trilha de auditoria.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Evento SOAR | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração SOAR | n8n-nodes-base.code |
@@ -57,75 +63,93 @@ Caso SOAR consolidado com decis?o, contexto, status e auditoria.
 | 15 | Auditar Nível 2 no LAB-09 | n8n-nodes-base.executeWorkflow |
 | 16 | Auditar Nível 3 no LAB-09 | n8n-nodes-base.executeWorkflow |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| N/A | N/A | Herdadas das integra??es chamadas por subworkflow. |
+- Credenciais herdadas dos LABs integrados
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-Dependem de MISP, MCP e auditoria/persist?ncia configurados.
+## Endpoints necessários
 
-## Depend?ncias
+- Endpoints configurados nos LABs dependentes
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 LAB-03, LAB-07, LAB-08, LAB-09
 
-## Integra??es
+## Integrações
 
-MISP, agente IA, MCP, Human-in-the-loop e Auditoria Central.
+- LAB-03
+- LAB-07
+- LAB-08
+- LAB-09
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-10-SOAR-Laboratorial.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-10-SOAR-Laboratorial.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Executar com evento fictício e validar o caminho de enriquecimento, autonomia e auditoria.
 
 ## Resultado esperado
 
-Caso processado com decis?o rastre?vel.
+Caso processado com decisão clara: automático, aprovação humana ou bloqueio.
 
 ## Erros comuns
 
-IOC ausente quando obrigat?rio, subworkflow indispon?vel, decis?o pendente ou enriquecimento falho.
+- Subworkflow indisponível.
+- IOC obrigatório ausente.
+- Decisão pendente.
+- Falha de enriquecimento ou auditoria.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Exigir runbook aprovado, idempot?ncia, tratamento de erro por etapa, owners e simula??o antes de conten??o real.
+- Mapear runbooks aprovados.
+- Separar ações reais de simulações.
+- Definir rollback operacional.
+- Exigir aprovação para impactos.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

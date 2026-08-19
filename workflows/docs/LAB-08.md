@@ -1,8 +1,8 @@
-# ? LAB-08 ? Human-in-the-loop
+# ◈ LAB-08 — Human-in-the-loop
 
-> Controla aprova??o humana para a??es de impacto.
+> Controla aprovação humana para ações de impacto.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,40 @@
 | Arquivo | `LAB-08-Human-in-the-loop.json` |
 | Status atual | ESTRUTURADO |
 | Nodes | 9 |
-| Conex?es de origem | 7 |
+| Conexões de origem | 7 |
+| Dependências principais | Processo de aprovação |
 
 ## Objetivo
 
-Garantir que a??es sens?veis n?o sejam executadas sem decis?o humana expl?cita.
+Inserir decisão humana explícita antes de ações sensíveis ou de impacto operacional.
 
 ## Responsabilidade
 
-Criar solicita??o de aprova??o, registrar contexto, receber decis?o e normalizar resultado.
+Gerar solicitação de aprovação, registrar aprovador, decisão, comentário e resultado.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de controle humano.
+Camada de controle entre classificação de autonomia e execução de ação.
 
 ## Fluxo de dados
 
-Recebe a??o proposta, gera approval ID, aguarda decis?o, classifica aprova??o/rejei??o e encaminha auditoria.
+- Recebe solicitação de aprovação.
+- Monta contexto mínimo para decisão.
+- Aguarda aprovação ou rejeição.
+- Registra decisão e aprovador.
+- Retorna autorização ou bloqueio.
 
 ## Entrada
 
-Solicita??o com a??o, recurso, risco, requester e correlation ID.
+Caso, ação proposta, justificativa, severidade, requester e correlation_id.
 
-## Sa?da
+## Saída
 
-Decis?o de aprova??o ou rejei??o com aprovador e contexto.
+Decisão aprovada/rejeitada com trilha de auditoria.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Solicitação de Aprovação | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração de Aprovação | n8n-nodes-base.code |
@@ -50,75 +55,91 @@ Decis?o de aprova??o ou rejei??o com aprovador e contexto.
 | 8 | Registrar Aprovação | n8n-nodes-base.code |
 | 9 | Registrar Rejeição | n8n-nodes-base.code |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| N/A | N/A | Nenhuma obrigat?ria no export atual. |
+- Credencial de canal de aprovação, se integrado no n8n
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-N?o requer endpoint externo no export atual.
+## Endpoints necessários
 
-## Depend?ncias
+- N8N_BASE_URL=https://SEU-N8N.exemplo.com
 
-Processo de aprova??o
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
 
-## Integra??es
+## Dependências
 
-LAB-07, LAB-09 e processos de aprova??o.
+Processo de aprovação
 
-## Regras de seguran?a
+## Integrações
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- n8n Webhook
+- Canal de aprovação configurado localmente
 
-## Governan?a aplicada
+## Regras de segurança
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Configura??o
+## Governança aplicada
 
-1. Importar `LAB-08-Human-in-the-loop.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Importa??o no n8n
+## Status atual
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+ESTRUTURADO
+
+## Configuração
+
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-08-Human-in-the-loop.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Simular solicitação de aprovação e validar que nenhuma ação sensível ocorre sem decisão.
 
 ## Resultado esperado
 
-A??o sens?vel aprovada, rejeitada ou mantida pendente.
+Aprovação ou rejeição registrada com correlation_id e aprovador.
 
 ## Erros comuns
 
-Decis?o ausente, aprovador n?o informado, payload incompleto ou expira??o operacional n?o definida.
+- Solicitação sem ação proposta.
+- Aprovador ausente.
+- Timeout de decisão.
+- Canal de aprovação não configurado.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Definir canal de aprova??o, SLA, trilha de auditoria e pol?tica de expira??o.
+- Definir matriz de aprovação.
+- Registrar identidade do aprovador.
+- Configurar timeout seguro.
+- Auditar decisão sem incluir segredos.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

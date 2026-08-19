@@ -1,8 +1,8 @@
-# ? LAB-11 ? Persist?ncia de Auditoria no Elastic
+# ◈ LAB-11 — Persistência de Auditoria no Elastic
 
-> Prepara persist?ncia de eventos de auditoria no Elastic.
+> Prepara persistência de eventos de auditoria no Elastic.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,40 @@
 | Arquivo | `LAB-11-Persistencia-Auditoria-Elastic.json` |
 | Status atual | ESTRUTURADO / AGUARDANDO ELASTIC |
 | Nodes | 8 |
-| Conex?es de origem | 6 |
+| Conexões de origem | 6 |
+| Dependências principais | Elastic, credencial n8n |
 
 ## Objetivo
 
-Enviar auditoria validada para Elastic com controle de seguran?a.
+Persistir eventos de auditoria do laboratório em índice Elastic dedicado.
 
 ## Responsabilidade
 
-Validar evento, montar documento ECS-like, checar prontid?o e enviar ao ?ndice planejado.
+Receber evento auditável limpo, validar schema e enviar para Elastic.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de persist?ncia de auditoria.
+Camada de persistência da auditoria central.
 
 ## Fluxo de dados
 
-Recebe auditoria, valida seguran?a, prepara documento, envia quando Elastic estiver configurado e confirma persist?ncia.
+- Recebe evento do LAB-09.
+- Valida campos mínimos.
+- Monta documento de auditoria.
+- Envia ao Elastic.
+- Retorna confirmação ou erro controlado.
 
 ## Entrada
 
-Evento produzido pelo LAB-09.
+Evento auditável validado e sem segredos.
 
-## Sa?da
+## Saída
 
-Status de persist?ncia e metadados de indexa??o.
+Registro persistido ou falha estruturada.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Evento Seguro do LAB-09 | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração Elastic | n8n-nodes-base.code |
@@ -49,75 +54,91 @@ Status de persist?ncia e metadados de indexa??o.
 | 7 | Registrar Pendência Elastic | n8n-nodes-base.code |
 | 8 | Registrar Persistência | n8n-nodes-base.code |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| Persistir Evento no Elastic | httpHeaderAuth | Credencial n8n - Elastic API Key |
+- LAB — Elastic API Key
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-ELASTIC_BASE_URL ou `https://SEU-ELASTIC.exemplo.com`.
+## Endpoints necessários
 
-## Depend?ncias
+- ELASTIC_BASE_URL=https://SEU-ELASTIC.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 Elastic, credencial n8n
 
-## Integra??es
+## Integrações
 
-Elastic/Elasticsearch.
+- Elastic / Elasticsearch
+- LAB-09
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-11-Persistencia-Auditoria-Elastic.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO / AGUARDANDO ELASTIC
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-11-Persistencia-Auditoria-Elastic.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Conectar Elastic de laboratório e enviar evento fictício previamente validado pelo LAB-09.
 
 ## Resultado esperado
 
-Evento persistido ou mantido aguardando configura??o.
+Evento indexado com correlation_id e sem valores sensíveis.
 
 ## Erros comuns
 
-Elastic pendente, credencial ausente, evento n?o validado ou falha de indexa??o.
+- Elastic indisponível.
+- Credencial sem permissão.
+- Índice ausente.
+- Evento rejeitado por schema.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Usar ?ndice dedicado, ILM, controle de acesso, TLS e mascaramento de campos sens?veis.
+- Criar índice de auditoria separado.
+- Aplicar ILM.
+- Restringir leitura/escrita.
+- Revisar retenção e compliance.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

@@ -1,8 +1,8 @@
-# ? LAB-14 ? Alertas e Dashboard
+# ◈ LAB-14 — Alertas e Dashboard
 
-> Classifica alertas e prepara vis?o de dashboard.
+> Classifica alertas e prepara visão de dashboard.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,39 @@
 | Arquivo | `LAB-14-Alertas-Dashboard.json` |
 | Status atual | ESTRUTURADO |
 | Nodes | 12 |
-| Conex?es de origem | 10 |
+| Conexões de origem | 10 |
+| Dependências principais | Grafana, Prometheus |
 
 ## Objetivo
 
-Transformar m?tricas e eventos em alerta e snapshot de dashboard.
+Preparar a camada final de leitura operacional para alertas e dashboards do laboratório.
 
 ## Responsabilidade
 
-Classificar n?vel, gerar alerta, preparar dados para painel e recomendar a??o.
+Classificar alertas, consolidar indicadores e produzir estrutura para visualização no Grafana.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de visualiza??o e alerta.
+Camada de apresentação e alerta sobre métricas e eventos do Lab Sec.
 
 ## Fluxo de dados
 
-Recebe observabilidade, classifica severidade, monta alerta e estrutura snapshot de dashboard.
+- Recebe métrica ou alerta.
+- Classifica severidade.
+- Agrupa visão por componente.
+- Prepara dados para dashboard e alerta.
 
 ## Entrada
 
-Evento de observabilidade ou m?tricas consolidadas.
+Métricas Prometheus, eventos de observabilidade ou alertas normalizados.
 
-## Sa?da
+## Saída
 
-Alerta classificado e objeto de dashboard.
+Status para dashboard, severidade e recomendação operacional.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Evento de Observabilidade | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração Grafana e Alertas | n8n-nodes-base.code |
@@ -53,75 +57,94 @@ Alerta classificado e objeto de dashboard.
 | 11 | Registrar Pendência Grafana | n8n-nodes-base.code |
 | 12 | Registrar Preparação Grafana | n8n-nodes-base.code |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| N/A | N/A | Nenhuma obrigat?ria no export atual. |
+- Credencial Grafana, se a integração for ativada no n8n
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-GRAFANA_BASE_URL quando integra??o estiver ativa.
+## Endpoints necessários
 
-## Depend?ncias
+- GRAFANA_BASE_URL=https://SEU-GRAFANA.exemplo.com
+- PROMETHEUS_BASE_URL=https://SEU-PROMETHEUS.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 Grafana, Prometheus
 
-## Integra??es
+## Integrações
 
-Grafana, Prometheus, LAB-12 e LAB-13.
+- Grafana
+- Prometheus
+- LAB-12
+- LAB-13
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-14-Alertas-Dashboard.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-14-Alertas-Dashboard.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Executar com alerta fictício e validar classificação e payload de dashboard.
 
 ## Resultado esperado
 
-Alerta/dash preparado para opera??o visual.
+Alerta classificado e dados prontos para visualização sem execução de ação sensível.
 
 ## Erros comuns
 
-Datasource pendente, m?tricas ausentes, n?vel desconhecido ou dashboard n?o configurado.
+- Fonte sem métrica.
+- Severidade ausente.
+- Dashboard não conectado.
+- Prometheus indisponível.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Definir datasource, folder, UID de dashboard, regras de alerta, contatos e reten??o.
+- Definir painéis por componente.
+- Configurar alertas acionáveis.
+- Separar ruído de incidentes reais.
+- Documentar runbooks.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

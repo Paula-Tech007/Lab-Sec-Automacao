@@ -1,119 +1,141 @@
-# ? LAB-04 ? Alertas Grafana e Prometheus
+# ◈ LAB-04 — Alertas Grafana e Prometheus
 
 > Recebe e classifica alertas de observabilidade.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
 | Workflow | LAB-04 — Alertas Grafana e Prometheus |
 | Arquivo | `LAB-04-Alertas-Grafana-Prometheus.json` |
-| Status atual | ESTRUTURADO / AGUARDANDO INTEGRA??O GRAFANA/PROMETHEUS |
+| Status atual | ESTRUTURADO / AGUARDANDO GRAFANA/PROMETHEUS |
 | Nodes | 4 |
-| Conex?es de origem | 3 |
+| Conexões de origem | 3 |
+| Dependências principais | Grafana, Prometheus, webhook autenticado |
 
 ## Objetivo
 
-Padronizar entrada de alertas vindos da stack de observabilidade.
+Receber alertas de observabilidade e classificá-los para tratamento controlado no laboratório.
 
 ## Responsabilidade
 
-Receber alerta, normalizar campos principais e preparar classifica??o para o laborat?rio.
+Normalizar alerta, identificar severidade, preparar contexto e direcionar para auditoria ou SOAR.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de entrada de alertas.
+Camada de entrada de alertas para observabilidade e resposta orquestrada.
 
 ## Fluxo de dados
 
-Webhook recebe payload, normaliza alerta, classifica severidade e encaminha para tratamento.
+- Recebe alerta por webhook.
+- Normaliza campos de severidade e origem.
+- Classifica impacto operacional.
+- Entrega evento para tratamento posterior.
 
 ## Entrada
 
-Payload de alerta do Grafana ou Prometheus Alertmanager.
+Payload de alerta vindo de Grafana, Prometheus ou Alertmanager em ambiente autenticado.
 
-## Sa?da
+## Saída
 
-Alerta normalizado com status, severidade, origem e contexto.
+Alerta normalizado com severidade, origem, resumo e correlation_id.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Alerta de Observabilidade | n8n-nodes-base.webhook |
 | 2 | Normalizar Alertas | n8n-nodes-base.code |
 | 3 | Classificar Prioridade | n8n-nodes-base.code |
 | 4 | Gerar Evento Padronizado | n8n-nodes-base.code |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| Receber Alerta de Observabilidade | httpHeaderAuth | Credencial n8n - Webhook Observabilidade |
+- Credencial de webhook ou autenticação configurada no n8n, quando aplicável
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-Webhook n8n publicado em HTTPS no ambiente.
+## Endpoints necessários
 
-## Depend?ncias
+- GRAFANA_BASE_URL=https://SEU-GRAFANA.exemplo.com
+- PROMETHEUS_BASE_URL=https://SEU-PROMETHEUS.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 Grafana, Prometheus, webhook autenticado
 
-## Integra??es
+## Integrações
 
-Grafana Alerting e Prometheus/Alertmanager.
+- Grafana
+- Prometheus
+- Alertmanager
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-04-Alertas-Grafana-Prometheus.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO / AGUARDANDO GRAFANA/PROMETHEUS
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-04-Alertas-Grafana-Prometheus.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Enviar alerta fictício controlado para o webhook de laboratório.
 
 ## Resultado esperado
 
-Alerta normalizado e pronto para SOAR/auditoria.
+Alerta classificado e encaminhado sem executar ação sensível automaticamente.
 
 ## Erros comuns
 
-Webhook sem autentica??o, payload incompat?vel, severity ausente ou integra??o Grafana/Prometheus pendente.
+- Payload sem labels essenciais.
+- Webhook sem autenticação.
+- Severidade desconhecida.
+- Integração Grafana/Prometheus pendente.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Autenticar webhook, limitar origem, aplicar rate limit e registrar correlation ID.
+- Exigir autenticação no webhook.
+- Assinar ou restringir origem.
+- Definir runbooks por severidade.
+- Integrar auditoria central.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

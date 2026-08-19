@@ -1,8 +1,8 @@
-# ? LAB-07 ? Agente IA Controlado
+# ◈ LAB-07 — Agente IA Controlado
 
-> Classifica solicita??es e define autonomia permitida.
+> Classifica solicitações e define autonomia permitida.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,40 @@
 | Arquivo | `LAB-07-Agente-IA-Controlado.json` |
 | Status atual | ESTRUTURADO / DEPENDENTE DE GEMINI E MCP |
 | Nodes | 11 |
-| Conex?es de origem | 8 |
+| Conexões de origem | 8 |
+| Dependências principais | Gemini, MCP |
 
 ## Objetivo
 
-Usar IA como apoio ? an?lise sem permitir a??o irrestrita.
+Usar IA como apoio à decisão sem conceder autonomia irrestrita.
 
 ## Responsabilidade
 
-Normalizar solicita??o, avaliar risco, classificar autonomia e chamar MCP somente quando permitido.
+Analisar contexto, propor classificação e respeitar níveis de autonomia definidos pela governança.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de decis?o assistida por IA.
+Camada analítica entre SOAR, MCP e aprovação humana.
 
 ## Fluxo de dados
 
-Recebe objetivo, classifica risco, decide n?vel de autonomia, chama MCP ou envia para governan?a/HITL.
+- Recebe contexto do caso.
+- Solicita análise ao modelo configurado.
+- Classifica risco e autonomia.
+- Recomenda ação, aprovação ou bloqueio.
+- Registra decisão.
 
 ## Entrada
 
-Objetivo, a??o, recurso, tool, argumentos, solicitante e correlation ID.
+Contexto normalizado de alerta, IOC, severidade, origem e histórico permitido.
 
-## Sa?da
+## Saída
 
-Decis?o de autonomia, resultado de consulta ou encaminhamento para aprova??o/bloqueio.
+Classificação, justificativa, nível de autonomia e recomendação controlada.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Solicitação do Agente | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração de Governança | n8n-nodes-base.code |
@@ -52,75 +57,92 @@ Decis?o de autonomia, resultado de consulta ou encaminhamento para aprova??o/blo
 | 10 | Encaminhar para Aprovação Humana | n8n-nodes-base.code |
 | 11 | Bloquear e Auditar | n8n-nodes-base.code |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| MCP Client Tool — LAB-06 | httpBearerAuth | Credencial n8n - MCP Bearer |
+- LAB — Gemini
+- LAB — MCP Server Bearer quando houver tool MCP
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-MCP_SERVER_URL; modelo Gemini configurado como credencial n8n.
+## Endpoints necessários
 
-## Depend?ncias
+- MCP_SERVER_URL=https://SEU-MCP.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 Gemini, MCP
 
-## Integra??es
+## Integrações
 
-Gemini ou LLM compat?vel, MCP Client/Server, LAB-08 e LAB-09.
+- Gemini via credencial n8n
+- MCP Client
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-07-Agente-IA-Controlado.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO / DEPENDENTE DE GEMINI E MCP
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-07-Agente-IA-Controlado.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Executar com contexto fictício e validar que ações sensíveis são classificadas para aprovação ou bloqueio.
 
 ## Resultado esperado
 
-Solicita??o classificada sem executar a??es cr?ticas silenciosamente.
+Resposta estruturada sem segredo, com autonomia compatível com a política.
 
 ## Erros comuns
 
-Modelo indispon?vel, MCP indispon?vel, prompt sem objetivo, tool bloqueada ou resposta de IA fora do contrato.
+- Credencial Gemini ausente.
+- MCP indisponível.
+- Resposta fora do formato esperado.
+- Solicitação classificada como sensível.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Usar prompts com limites claros, sa?da estruturada, auditoria e Human-in-the-loop para impacto.
+- Definir prompt de sistema revisado.
+- Aplicar validação de saída.
+- Não registrar prompts com segredos.
+- Exigir aprovação humana para impacto operacional.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

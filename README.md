@@ -6,6 +6,9 @@
 
 **Automação de segurança com n8n, MISP, MCP, IA governada, SOAR e observabilidade.**
 
+**Desenvolvido por Paula Sabino**<br>
+GitHub: [@Paula-Tech007](https://github.com/Paula-Tech007)
+
 ![n8n](https://img.shields.io/badge/n8n-Automation-ff6d5a?style=for-the-badge&logo=n8n&logoColor=white)
 ![Cybersecurity](https://img.shields.io/badge/Cybersecurity-SOC-00f5ff?style=for-the-badge)
 ![MISP](https://img.shields.io/badge/MISP-CTI-7c3aed?style=for-the-badge)
@@ -49,28 +52,19 @@ O laboratório não substitui uma implantação produtiva. Ele fornece uma estru
 
 ```mermaid
 flowchart TD
-  A[Eventos / Alertas / IOC] --> B[n8n Orchestration Layer]
-  B --> C{Normalizacao e validacao}
-  C --> D[MISP CTI - somente leitura]
-  C --> E[Observabilidade n8n / Lab Sec]
-  D --> F[SOAR Laboratorial]
-  E --> F
-  F --> G[Agente IA Controlado]
-  G --> H[MCP Client - LAB-05]
-  H --> I[MCP Server - LAB-06]
-  G --> J{Governanca de Autonomia}
-  J --> K[Nivel 1 - consulta automatica]
-  J --> L[Nivel 2 - aprovacao humana]
-  J --> M[Nivel 3 - bloqueio]
-  L --> N[Human-in-the-loop - LAB-08]
-  K --> O[Auditoria Central - LAB-09]
-  N --> O
-  M --> O
-  I --> O
-  O --> P[Elastic]
-  O --> Q[Prometheus]
-  Q --> R[Grafana]
-  P --> R
+  A[Eventos / Alertas / IOC] --> B[n8n]
+  B --> C[MISP / Elastic / Observabilidade]
+  C --> D[SOAR]
+  D --> E[Agente IA Controlado]
+  E --> F[MCP]
+  F --> G{Governanca de Autonomia}
+  G --> H[Nivel 1 - Automatico]
+  G --> I[Nivel 2 - Aprovacao Humana]
+  G --> J[Nivel 3 - Bloqueado]
+  H --> K[Auditoria]
+  I --> K
+  J --> K
+  K --> L[Elastic / Prometheus / Grafana]
 ```
 
 O diagrama também está disponível em [`diagrams/arquitetura.mmd`](diagrams/arquitetura.mmd).
@@ -115,11 +109,11 @@ O diagrama também está disponível em [`diagrams/arquitetura.mmd`](diagrams/ar
 | LAB | Nome | Função | Status | Dependências principais |
 | --- | --- | --- | --- | --- |
 | LAB-01 | Observabilidade do n8n | Coleta saúde, execuções e inventário operacional do n8n. | VALIDADO | n8n API somente leitura |
-| LAB-02 | Integração Elastic | Prepara documento e envio ao Elasticsearch. | ESTRUTURADO / AGUARDANDO ENDPOINT E CREDENCIAL ELASTIC | Elastic, credencial n8n |
+| LAB-02 | Integração Elastic | Prepara documento e envio ao Elasticsearch. | ESTRUTURADO / AGUARDANDO ELASTIC | Elastic, credencial n8n |
 | LAB-03 | Integração MISP | Normaliza IOC e consulta MISP em somente leitura. | VALIDADO | MISP, credencial n8n |
-| LAB-04 | Alertas Grafana e Prometheus | Recebe e classifica alertas de observabilidade. | ESTRUTURADO / AGUARDANDO INTEGRAÇÃO GRAFANA/PROMETHEUS | Grafana, Prometheus |
-| LAB-05 | MCP Client — Base Segura | Consome tools MCP permitidas com allowlist. | ESTRUTURADO / TESTE MCP PENDENTE POR DEPENDÊNCIA DE INFRAESTRUTURA | MCP Server, bearer auth |
-| LAB-06 | MCP Server — Tools Seguras | Expõe tool segura `consultar_status_lab`. | ESTRUTURADO / TESTE MCP PENDENTE POR DEPENDÊNCIA DE INFRAESTRUTURA | n8n MCP, bearer auth |
+| LAB-04 | Alertas Grafana e Prometheus | Recebe e classifica alertas de observabilidade. | ESTRUTURADO / AGUARDANDO GRAFANA/PROMETHEUS | Grafana, Prometheus |
+| LAB-05 | MCP Client — Base Segura | Consome tools MCP permitidas com allowlist. | ESTRUTURADO / TESTE MCP PENDENTE | MCP Server, bearer auth |
+| LAB-06 | MCP Server — Tools Seguras | Expõe tool segura `consultar_status_lab`. | ESTRUTURADO / TESTE MCP PENDENTE | n8n MCP, bearer auth |
 | LAB-07 | Agente IA Controlado | Classifica solicitação e autonomia permitida. | ESTRUTURADO / DEPENDENTE DE GEMINI E MCP | Gemini, MCP |
 | LAB-08 | Human-in-the-loop | Gera aprovação, registra decisão e aprovador. | ESTRUTURADO | Processo de aprovação |
 | LAB-09 | Auditoria Central | Normaliza auditoria e bloqueia payload com padrões sensíveis. | ESTRUTURADO | Contrato de auditoria |
@@ -388,9 +382,20 @@ lab-sec-automacao/
     └── LAB-14-Alertas-Dashboard.json
 ```
 
+## ◈ Autoria
+
+**Paula Sabino**<br>
+Analista de Automação e Segurança
+
+Projeto concebido, arquitetado e desenvolvido por Paula Sabino, com foco em automação de segurança, Cyber Threat Intelligence, governança de IA, MCP, SOAR e observabilidade.
+
+GitHub: https://github.com/Paula-Tech007
+
 ## Licença
 
-Distribuído sob licença MIT. Consulte [`LICENSE`](LICENSE).
+© 2026 Paula Sabino
+
+Licensed under the MIT License. Consulte [`LICENSE`](LICENSE).
 
 ## Aviso de segurança
 

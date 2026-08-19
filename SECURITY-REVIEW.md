@@ -2,13 +2,15 @@
 
 Data da revisão local: 2026-08-19
 
+Autoria pública revisada: Paula Sabino (`@Paula-Tech007`).
+
 ## Status final
 
 **PRONTO PARA PUBLICAR**, condicionado ao push não ser bloqueado pelo GitHub Push Protection e ao remoto não conter histórico incompatível.
 
 ## Escopo
 
-Foram analisados todos os arquivos da pasta `lab-sec-automacao`, incluindo workflows, documentação, exemplos, diagrama, `.env.example`, `.gitignore`, licença e este relatório.
+Foram analisados todos os arquivos da pasta `lab-sec-automacao`, incluindo workflows, documentação, exemplos, diagrama, `.env.example`, `.gitignore`, licença, autoria pública e este relatório.
 
 A revisão preservou a lógica funcional dos workflows. Não houve remoção de nodes, conexões, validações, regras de governança, auditoria, tratamento de erros ou controles de segurança.
 
@@ -77,6 +79,8 @@ A varredura procurou indicadores de:
 | IPs reais | Não encontrados |
 | E-mails corporativos | Não encontrados |
 | Hostnames internos | Não encontrados |
+| Autoria pública no README | Paula Sabino e `@Paula-Tech007`, sem e-mail ou outros dados pessoais |
+| Copyright MIT | Atualizado para Paula Sabino |
 
 ## Possíveis falsos positivos
 
@@ -115,11 +119,13 @@ Essas ocorrências não incluem valores de segredo.
 | Arquivos analisados | 45 |
 | JSONs válidos | 17 |
 | Workflows JSON válidos | 14 |
-| URLs analisadas | 27, todas placeholders seguros ou badges públicos |
+| URLs analisadas | 40, todas placeholders seguros, badges públicos ou URL pública do GitHub |
 | URLs corporativas reais | 0 |
 | IPs reais | 0 |
 | E-mails corporativos | 0 |
 | Hostnames internos | 0 |
 | Arquivos sensíveis | 0 |
 | Padrões de segredo de alto risco | 0 |
-| Arquivos com termos de segurança esperados | 19, sem valores secretos |
+| Arquivos com termos de segurança esperados | 30, sem valores secretos |
+
+Resultado final: **PRONTO PARA PUBLICAR**.

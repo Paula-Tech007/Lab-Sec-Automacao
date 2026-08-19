@@ -1,8 +1,8 @@
-# ? LAB-03 ? Integra??o MISP
+# ◈ LAB-03 — Integração MISP
 
 > Normaliza IOC e consulta MISP em modo somente leitura.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,40 @@
 | Arquivo | `LAB-03-Integracao-MISP.json` |
 | Status atual | VALIDADO |
 | Nodes | 6 |
-| Conex?es de origem | 5 |
+| Conexões de origem | 5 |
+| Dependências principais | MISP, credencial n8n |
 
 ## Objetivo
 
-Enriquecer indicadores com contexto MISP preservando leitura segura.
+Enriquecer indicadores de compromisso com contexto CTI obtido do MISP.
 
 ## Responsabilidade
 
-Detectar tipo de indicador, validar tipos permitidos, consultar MISP e normalizar atributos/eventos.
+Normalizar IOC, detectar tipo, consultar restSearch em somente leitura e retornar contexto classificado.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de enriquecimento CTI.
+Camada de Cyber Threat Intelligence usada por análises e pelo SOAR laboratorial.
 
 ## Fluxo de dados
 
-Recebe IOC, detecta tipo, chama restSearch, normaliza resposta e retorna contexto CTI.
+- Recebe IOC.
+- Normaliza e valida tipo.
+- Consulta MISP restSearch.
+- Padroniza resposta.
+- Gera contexto CTI auditável.
 
 ## Entrada
 
-Campos `value`, `indicator` ou `ioc`; opcionalmente tipo, fonte e correlation ID.
+IOC fictício ou real do ambiente operacional, sem segredo associado.
 
-## Sa?da
+## Saída
 
-Objeto com indicador normalizado, resultado MISP, atributos encontrados e auditoria de consulta.
+Contexto CTI com match, categoria, ameaça, tags e metadados permitidos.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Indicador | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Configuração MISP | n8n-nodes-base.code |
@@ -47,75 +52,90 @@ Objeto com indicador normalizado, resultado MISP, atributos encontrados e audito
 | 5 | Normalizar Resposta MISP | n8n-nodes-base.code |
 | 6 | Classificar Contexto CTI | n8n-nodes-base.code |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| Consultar IOC no MISP | httpHeaderAuth | Credencial n8n - MISP API Key |
+- LAB — MISP API
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-MISP_BASE_URL ou `https://SEU-MISP.exemplo.com`.
+## Endpoints necessários
 
-## Depend?ncias
+- MISP_BASE_URL=https://SEU-MISP.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 MISP, credencial n8n
 
-## Integra??es
+## Integrações
 
-MISP attributes/restSearch.
+- MISP restSearch
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-03-Integracao-MISP.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+VALIDADO
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-03-Integracao-MISP.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Usar `examples/payload-ioc.json` e validar que a consulta ocorre em modo somente leitura.
 
 ## Resultado esperado
 
-Consulta somente leitura conclu?da e contexto CTI normalizado.
+IOC normalizado, consulta executada e resposta CTI estruturada.
 
 ## Erros comuns
 
-IOC ausente, tipo n?o permitido, credencial MISP inv?lida, TLS ou resposta MISP fora do esperado.
+- IOC ausente.
+- Tipo de indicador não suportado.
+- Credencial MISP inválida.
+- Resposta MISP fora do contrato esperado.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Usar chave com escopo m?nimo, HTTPS, limites de resultado, timeout e pol?tica de compartilhamento CTI aprovada.
+- Usar chave somente leitura.
+- Validar TLS.
+- Limitar campos retornados.
+- Auditar correlation_id e origem.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.

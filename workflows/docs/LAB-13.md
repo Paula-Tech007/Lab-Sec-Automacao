@@ -1,8 +1,8 @@
-# ? LAB-13 ? Prometheus ? M?tricas do Lab
+# ◈ LAB-13 — Prometheus — Métricas do Lab
 
-> Formata m?tricas do laborat?rio para consumo Prometheus.
+> Formata métricas do laboratório para consumo Prometheus.
 
-## Identidade do workflow
+## Visão rápida
 
 | Campo | Valor |
 | --- | --- |
@@ -10,35 +10,39 @@
 | Arquivo | `LAB-13-Prometheus-Metricas-Lab.json` |
 | Status atual | ESTRUTURADO |
 | Nodes | 7 |
-| Conex?es de origem | 5 |
+| Conexões de origem | 5 |
+| Dependências principais | Prometheus |
 
 ## Objetivo
 
-Converter m?tricas Lab Sec em formato compat?vel com coleta de observabilidade.
+Expor ou preparar métricas do Lab Sec em formato compatível com Prometheus.
 
 ## Responsabilidade
 
-Receber m?tricas normalizadas, formatar nomes/valores e preparar exposi??o.
+Converter métricas internas em nomes, labels e valores consumíveis pela camada de métricas.
 
-## Posi??o na arquitetura
+## Posição na arquitetura
 
-Camada de exposi??o de m?tricas.
+Camada de métricas entre observabilidade interna e Prometheus.
 
 ## Fluxo de dados
 
-Entrada de m?tricas, normaliza??o de labels, gera??o de payload Prometheus e resposta.
+- Recebe métrica normalizada.
+- Valida nome e labels.
+- Formata saída Prometheus.
+- Retorna payload de métrica.
 
 ## Entrada
 
-Objeto de m?tricas produzido pelo LAB-12 ou equivalente.
+Métricas do LAB-12 ou eventos operacionais normalizados.
 
-## Sa?da
+## Saída
 
-M?tricas textuais/estruturadas para coleta.
+Métrica formatada para scraping ou envio controlado.
 
 ## Principais nodes
 
-| # | Node | Tipo |
+| Ordem | Node | Tipo |
 | --- | --- | --- |
 | 1 | Receber Snapshot do LAB-12 | n8n-nodes-base.executeWorkflowTrigger |
 | 2 | Validar Snapshot de Métricas | n8n-nodes-base.code |
@@ -48,75 +52,91 @@ M?tricas textuais/estruturadas para coleta.
 | 6 | Gerar Formato Prometheus | n8n-nodes-base.code |
 | 7 | Responder ao Prometheus | n8n-nodes-base.respondToWebhook |
 
-## Credenciais necess?rias
+## Credenciais necessárias
 
-| Node | Tipo n8n | Nome documentacional |
-| --- | --- | --- |
-| N/A | N/A | Nenhuma obrigat?ria no export atual. |
+- Não exige segredo no fluxo base
 
-## Endpoints necess?rios
+Os valores reais devem ser cadastrados no cofre de credenciais do n8n. Este repositório não publica segredos nem IDs reais de credenciais.
 
-PROMETHEUS_BASE_URL quando houver integra??o ativa.
+## Endpoints necessários
 
-## Depend?ncias
+- PROMETHEUS_BASE_URL=https://SEU-PROMETHEUS.exemplo.com
+
+Configure endpoints reais apenas no ambiente local ou na instância n8n após a importação. Use HTTPS em produção.
+
+## Dependências
 
 Prometheus
 
-## Integra??es
+## Integrações
 
-Prometheus e LAB-12.
+- Prometheus
+- LAB-12
 
-## Regras de seguran?a
+## Regras de segurança
 
-- N?o incluir valores de credencial no workflow.
-- N?o registrar segredos em logs ou auditoria.
-- Usar HTTPS para integra??es externas em produ??o.
-- Selecionar credenciais manualmente no n8n ap?s importa??o.
-- Manter princ?pio de menor privil?gio.
+- Não inserir API keys, tokens, senhas ou chaves privadas no JSON do workflow.
+- Manter credenciais no n8n e com menor privilégio.
+- Evitar registro de segredos em logs, auditoria e respostas de erro.
+- Validar entrada antes de chamar integrações externas.
+- Usar HTTPS em produção.
 
-## Governan?a aplicada
+## Governança aplicada
 
-- Deny-by-default quando houver decis?o de automa??o.
-- Allowlist para tools e opera??es autorizadas.
-- Correlation ID para rastreabilidade.
-- Separa??o entre teste e produ??o quando aplic?vel.
-- Human-in-the-loop para a??es de impacto.
+- Deny-by-default para operações não previstas.
+- Allowlist quando houver chamada de tool ou ação operacional.
+- Rastreabilidade por `correlation_id` sempre que aplicável.
+- Aprovação humana para ações sensíveis ou de impacto.
+- Bloqueio para operações fora do escopo do laboratório.
 
-## Configura??o
+## Status atual
 
-1. Importar `LAB-13-Prometheus-Metricas-Lab.json` no n8n.
-2. Revisar nodes e conex?es ap?s importa??o.
-3. Selecionar credenciais documentadas, se houver.
-4. Configurar endpoints placeholder apenas no ambiente.
-5. Executar teste com payload fict?cio quando aplic?vel.
+ESTRUTURADO
 
-## Importa??o no n8n
+## Configuração
 
-Use a op??o de importa??o de workflow do n8n e carregue o JSON correspondente. Ap?s importar, confira credenciais, endpoint, timezone e estado de ativa??o antes de qualquer execu??o real.
+1. Importar o workflow no n8n.
+2. Selecionar manualmente as credenciais genéricas necessárias.
+3. Substituir placeholders de endpoint por variáveis ou URLs do ambiente autorizado.
+4. Validar webhooks, permissões e escopos antes de ativar.
+5. Executar primeiro com dados fictícios e seguros.
+
+## Importação no n8n
+
+1. Abra o n8n.
+2. Use a opção de importação de workflow por arquivo.
+3. Selecione `LAB-13-Prometheus-Metricas-Lab.json`.
+4. Reassocie credenciais pelo nome documentacional.
+5. Revise endpoints e variáveis antes da primeira execução.
 
 ## Como testar
 
-- Comece com execu??o manual.
-- Use payloads de `examples/` quando o workflow aceitar entrada.
-- Verifique sa?da JSON e logs de execu??o.
-- Confirme que nenhum segredo aparece em payload, logs ou auditoria.
+Executar com métrica fictícia e validar nome, labels e valor gerados.
 
 ## Resultado esperado
 
-M?tricas prontas para scrape ou encaminhamento.
+Saída compatível com Prometheus e sem labels sensíveis.
 
 ## Erros comuns
 
-M?trica ausente, valor inv?lido, labels inconsistentes ou endpoint n?o configurado.
+- Nome de métrica inválido.
+- Label com dado sensível.
+- Valor não numérico.
+- Contrato de scrape pendente.
 
 ## Troubleshooting
 
-- Verificar credenciais no cofre do n8n.
-- Verificar se o endpoint ainda ? placeholder.
-- Conferir o primeiro node com erro na execu??o.
-- Validar payload de entrada e `correlation_id`.
-- Revisar documenta??o em `docs/troubleshooting.md`.
+- Verifique se o JSON foi importado sem erro.
+- Confirme que as credenciais foram selecionadas manualmente no n8n.
+- Revise placeholders de endpoint antes de executar.
+- Analise mensagens de erro sem registrar valores sensíveis.
+- Consulte `docs/troubleshooting.md` para diagnóstico transversal.
 
-## Requisitos para produ??o
+## Requisitos para produção
 
-Definir endpoint est?vel, autentica??o quando necess?rio e pol?tica de cardinalidade.
+- Revisar cardinalidade.
+- Evitar dados pessoais em labels.
+- Definir scrape interval.
+- Monitorar taxa de erro.
+
+Antes de produção, revisar autenticação, TLS, escopo de permissões, retenção, auditoria, observabilidade e processo de aprovação humana.
